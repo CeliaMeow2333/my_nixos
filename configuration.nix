@@ -11,25 +11,28 @@ let
   # values". Merge both override directories into a single schema dir instead:
   # GDM then offers GNOME and MATE (Wayfire) sessions and neither desktop
   # loses its default settings.
-  gsettingsOverrides = pkgs.runCommand "nixos-gsettings-overrides-merged" {
-    nativeBuildInputs = [ pkgs.glib.dev ];
-    preferLocalBuild = true;
-  } ''
-    schema_dir="$out/share/gsettings-schemas/nixos-gsettings-overrides/glib-2.0/schemas"
-    mkdir -p "$schema_dir"
+  gsettingsOverrides =
+    pkgs.runCommand "nixos-gsettings-overrides-merged"
+      {
+        nativeBuildInputs = [ pkgs.glib.dev ];
+        preferLocalBuild = true;
+      }
+      ''
+        schema_dir="$out/share/gsettings-schemas/nixos-gsettings-overrides/glib-2.0/schemas"
+        mkdir -p "$schema_dir"
 
-    for src in \
-      ${pkgs.gnome.nixos-gsettings-overrides}/share/gsettings-schemas/nixos-gsettings-overrides/glib-2.0/schemas \
-      ${pkgs.mate-gsettings-overrides}/share/gsettings-schemas/nixos-gsettings-overrides/glib-2.0/schemas
-    do
-      if [ -d "$src" ]; then
-        find "$src" -maxdepth 1 -type f \( -name '*.xml' -o -name '*.gschema.override' \) \
-          -exec cp -f {} "$schema_dir"/ \;
-      fi
-    done
+        for src in \
+          ${pkgs.gnome.nixos-gsettings-overrides}/share/gsettings-schemas/nixos-gsettings-overrides/glib-2.0/schemas \
+          ${pkgs.mate-gsettings-overrides}/share/gsettings-schemas/nixos-gsettings-overrides/glib-2.0/schemas
+        do
+          if [ -d "$src" ]; then
+            find "$src" -maxdepth 1 -type f \( -name '*.xml' -o -name '*.gschema.override' \) \
+              -exec cp -f {} "$schema_dir"/ \;
+          fi
+        done
 
-    ${pkgs.glib.dev}/bin/glib-compile-schemas --strict "$schema_dir"
-  '';
+        ${pkgs.glib.dev}/bin/glib-compile-schemas --strict "$schema_dir"
+      '';
 
   # Compiz is the window manager for the MATE X11 session (see the dconf default
   # below). The `compiz` flake input is pinned against nixos-23.11 while this
@@ -41,17 +44,19 @@ let
   #   * GCC 15 turns `-Wincompatible-pointer-types` into an error, and the Gtk
   #     decorator declares its destroy callbacks in K&R style (`f ()`); give
   #     them their real `decor_frame_t *` signature.
-  compiz = (pkgs.compiz.override {
-    glibmm = pkgs.glibmm_2_4;
-    protobuf = pkgs.protobuf_21;
-  }).overrideAttrs (old: {
-    postPatch = (old.postPatch or "") + ''
-      substituteInPlace gtk/window-decorator/gtk-window-decorator.h \
-        --replace-fail 'destroy_normal_frame ();' 'destroy_normal_frame (decor_frame_t *frame);' \
-        --replace-fail 'destroy_bare_frame ();' 'destroy_bare_frame (decor_frame_t *frame);' \
-        --replace-fail 'destroy_switcher_frame ();' 'destroy_switcher_frame (decor_frame_t *frame);'
-    '';
-  });
+  compiz =
+    (pkgs.compiz.override {
+      glibmm = pkgs.glibmm_2_4;
+      protobuf = pkgs.protobuf_21;
+    }).overrideAttrs
+      (old: {
+        postPatch = (old.postPatch or "") + ''
+          substituteInPlace gtk/window-decorator/gtk-window-decorator.h \
+            --replace-fail 'destroy_normal_frame ();' 'destroy_normal_frame (decor_frame_t *frame);' \
+            --replace-fail 'destroy_bare_frame ();' 'destroy_bare_frame (decor_frame_t *frame);' \
+            --replace-fail 'destroy_switcher_frame ();' 'destroy_switcher_frame (decor_frame_t *frame);'
+        '';
+      });
 
   # WeMeet opens the camera correctly, but its native Wayland camera preview
   # repeatedly fails in libxcast with EGL_NO_SURFACE when handed an X11 window.
@@ -77,7 +82,8 @@ let
 in
 {
   nixpkgs.config.allowUnfree = true;
-  nix.settings.substituters = lib.mkForce [ # China Optimize
+  nix.settings.substituters = lib.mkForce [
+    # China Optimize
     "https://mirrors.ustc.edu.cn/nix-channels/store"
     "https://mirrors.nju.edu.cn/nix-channels/store"
     "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
@@ -132,10 +138,10 @@ in
     })
   ];
 
-  imports =
-    [ # Include the results of the hardware scan.
-      ./hardware-configuration.nix
-    ];
+  imports = [
+    # Include the results of the hardware scan.
+    ./hardware-configuration.nix
+  ];
 
   # Use the systemd-boot EFI boot loader.
   boot.loader.systemd-boot.enable = true;
@@ -161,7 +167,8 @@ in
   time.timeZone = "Asia/Hong_Kong";
 
   # Select internationalisation properties.
-  i18n.defaultLocale = "en_US.UTF-8"; i18n.inputMethod = {
+  i18n.defaultLocale = "en_US.UTF-8";
+  i18n.inputMethod = {
     enable = true;
     type = "fcitx5";
     fcitx5.addons = with pkgs; [
@@ -201,6 +208,122 @@ in
     tunMode.enable = true;
   };
 
+  # Mihomo with Tproxy supprt start
+  # 1. 启用 Mihomo 与 Web UI
+  services.mihomo = {
+    enable = true;
+    configFile = "/etc/mihomo/config.yaml";
+    webui = pkgs.metacubexd;
+    tunMode = true;
+  };
+
+  # 2. 启用 nftables 与防火墙放行
+  networking.nftables.enable = true;
+  networking.firewall.checkReversePath = "loose";
+  networking.firewall.allowedTCPPorts = [ 7893 ];
+  networking.firewall.allowedUDPPorts = [ 7893 ];
+
+  # 3. 双栈 nftables 规则集（含 TPROXY 与 53 端口 DNS 劫持）
+  networking.nftables.ruleset = ''
+    table inet mihomo_tproxy {
+      set local_ipv4 {
+        type ipv4_addr
+        flags interval
+        elements = {
+          0.0.0.0/8,
+          10.0.0.0/8,
+          127.0.0.0/8,
+          169.254.0.0/16,
+          172.16.0.0/12,
+          192.168.0.0/16,
+          224.0.0.0/4,
+          240.0.0.0/4
+        }
+      }
+
+      set local_ipv6 {
+        type ipv6_addr
+        flags interval
+        elements = {
+          ::/128,
+          ::1/128,
+          ::ffff:0:0/96,
+          64:ff9b::/96,
+          100::/64,
+          2001::/32,
+          2001:20::/28,
+          2001:db8::/32,
+          2002::/16,
+          fc00::/7,
+          fe80::/10,
+          ff00::/8
+        }
+      }
+
+      # 劫持本机发往外部的 53 端口 DNS 请求至 Mihomo DNS (1053)
+      chain dns_hijack {
+        type nat hook output priority dstnat; policy accept;
+        # 放行 Mihomo 自身发出的上游 DNS 查询
+        meta mark 666 return
+        meta l4proto { tcp, udp } th dport 53 redirect to :1053
+      }
+
+      chain prerouting {
+        type filter hook prerouting priority mangle; policy accept;
+        # 放行保留/局域网段（注意：不包含 198.18.0.0/16 和 fdfe:dcba:9876::/64 的 FakeIP 段）
+        ip daddr @local_ipv4 return
+        ip6 daddr @local_ipv6 return
+
+        # 分别将重路由后的 IPv4 和 IPv6 流量交由 Mihomo TPROXY 端口处理
+        meta nfproto ipv4 meta l4proto { tcp, udp } meta mark 1 tproxy ip to 127.0.0.1:7893 accept
+        meta nfproto ipv6 meta l4proto { tcp, udp } meta mark 1 tproxy ip6 to [::1]:7893 accept
+      }
+
+      chain output {
+        type route hook output priority mangle; policy accept;
+        # 核心防回环：放行 Mihomo 自身带有 routing-mark 666 的出站流量
+        meta mark 666 return
+        # 53 端口已由 dns_hijack 链处理，此处跳过避免重复打标
+        meta l4proto { tcp, udp } th dport 53 return
+
+        # 放行保留/局域网段
+        ip daddr @local_ipv4 return
+        ip6 daddr @local_ipv6 return
+
+        # 其余本机出站双栈流量打上 mark 1，触发策略路由送回 prerouting 链
+        meta l4proto { tcp, udp } meta mark set 1 accept
+      }
+    }
+  '';
+
+  # 4. 配置双栈策略路由服务
+  systemd.services.mihomo-tproxy-route = {
+    description = "Setup dual-stack policy routing for Mihomo TPROXY";
+    after = [
+      "network-pre.target"
+      "nftables.service"
+    ];
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = pkgs.writeShellScript "mihomo-route-up" ''
+        ${pkgs.iproute2}/bin/ip -4 rule add fwmark 1 table 100
+        ${pkgs.iproute2}/bin/ip -4 route add local 0.0.0.0/0 dev lo table 100
+        ${pkgs.iproute2}/bin/ip -6 rule add fwmark 1 table 100
+        ${pkgs.iproute2}/bin/ip -6 route add local ::/0 dev lo table 100
+      '';
+      ExecStop = pkgs.writeShellScript "mihomo-route-down" ''
+        ${pkgs.iproute2}/bin/ip -4 rule del fwmark 1 table 100 || true
+        ${pkgs.iproute2}/bin/ip -4 route del local 0.0.0.0/0 dev lo table 100 || true
+        ${pkgs.iproute2}/bin/ip -6 rule del fwmark 1 table 100 || true
+        ${pkgs.iproute2}/bin/ip -6 route del local ::/0 dev lo dev lo table 100 || true
+      '';
+    };
+  };
+
+  # Mihomo with Tproxy end
+
   services.ollama = {
     enable = false;
     package = pkgs.ollama-vulkan;
@@ -217,7 +340,12 @@ in
   users.users."celia" = {
     isNormalUser = true;
     description = "celia";
-    extraGroups = [ "networkmanager" "wheel" "libvirtd" "docker"];
+    extraGroups = [
+      "networkmanager"
+      "wheel"
+      "libvirtd"
+      "docker"
+    ];
     packages = with pkgs; [
       bun
       cloudflared
@@ -276,17 +404,20 @@ in
   programs.virt-manager.enable = true;
 
   # Enable Flakes support.
-  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+  nix.settings.experimental-features = [
+    "nix-command"
+    "flakes"
+  ];
 
   # Enable VirtualBox host and kernel modules (vboxdrv, vboxnetadp, vboxnetflt)
   virtualisation.virtualbox.host.enable = true;
 
   # Add your user to the vboxusers group
   users.extraGroups.vboxusers.members = [ "your-username" ];
-  
+
   services.power-profiles-daemon.enable = false;
   services.tlp.enable = true;
-  
+
   programs.wayfire.enable = true;
 
   # List packages installed in system profile.
@@ -323,7 +454,7 @@ in
     orchis-theme
     idevicerestore
     #(python313.withPackages (ps: [
-      # ps.torchWithVulkan
+    # ps.torchWithVulkan
     #]))
     # ROCm 7.2.3 userland for the Qwen-Image GPU path (see
     # ~/下载/qwen-image/venv-rocm/rocm-env.sh).  The PyTorch ROCm wheels link
