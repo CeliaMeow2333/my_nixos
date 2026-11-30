@@ -243,6 +243,7 @@ in
   networking.firewall.allowedTCPPorts = [ 7893 ];
   networking.firewall.allowedUDPPorts = [ 7893 ];
   services.nscd.enable = false;
+  system.nssModules = lib.mkForce [];
 
   # 4. 双栈 nftables 规则集（含 TPROXY 与 53 端口 DNS 劫持）
   networking.nftables.enable = true;
