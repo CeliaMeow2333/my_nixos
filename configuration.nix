@@ -225,6 +225,7 @@ in
     DynamicUser = lib.mkForce false;
     User = "mihomo";
     Group = "mihomo";
+    StateDirectory = "mihomo";
   };
 
   # 2. 启用 Mihomo 与 Web UI
