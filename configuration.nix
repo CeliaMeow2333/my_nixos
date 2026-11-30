@@ -322,6 +322,13 @@ in
     };
   };
 
+  # 5. 将 nixpkgs 预置的地理数据库软链接到 Mihomo 状态目录
+  systemd.tmpfiles.rules = [
+    "L+ /var/lib/mihomo/Country.mmdb - - - - ${pkgs.dbip-country-lite}/share/dbip/dbip-country-lite.mmdb"
+    "L+ /var/lib/mihomo/geoip.dat - - - - ${pkgs.v2ray-geoip}/share/v2ray/geoip.dat"
+    "L+ /var/lib/mihomo/geosite.dat - - - - ${pkgs.v2ray-domain-list-community}/share/v2ray/dlc.dat"
+  ];
+
   # Mihomo with Tproxy end
 
   services.ollama = {
