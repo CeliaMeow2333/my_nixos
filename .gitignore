@@ -12,3 +12,4 @@ result-*
 *~
 *.swp
 *.swo
+hardware-configuration.nix
