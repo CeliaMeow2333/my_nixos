@@ -237,12 +237,13 @@ in
   };
 
   # 3. 启用 nftables 与防火墙放行
-  networking.nftables.enable = true;
+  networking.firewall.enable = true;
   networking.firewall.checkReversePath = "loose";
   networking.firewall.allowedTCPPorts = [ 7893 ];
   networking.firewall.allowedUDPPorts = [ 7893 ];
 
   # 4. 双栈 nftables 规则集（含 TPROXY 与 53 端口 DNS 劫持）
+  networking.nftables.enable = true;
   networking.nftables.ruleset = ''
     table inet mihomo_tproxy {
       set local_ipv4 {
@@ -290,8 +291,9 @@ in
         type filter hook prerouting priority mangle; policy accept;
         ip daddr @local_ipv4 return
         ip6 daddr @local_ipv6 return
-        meta nfproto ipv4 meta l4proto { tcp, udp } meta mark 1 tproxy ip to 127.0.0.1:7893 accept
-        meta nfproto ipv6 meta l4proto { tcp, udp } meta mark 1 tproxy ip6 to [::1]:7893 accept
+        # 仅接管经策略路由送回 lo 接口的本机流量，直接交由 7893 端口
+        iifname "lo" meta nfproto ipv4 meta l4proto { tcp, udp } meta mark 1 tproxy ip to :7893 accept
+        iifname "lo" meta nfproto ipv6 meta l4proto { tcp, udp } meta mark 1 tproxy ip6 to :7893 accept
       }
 
       chain output {
