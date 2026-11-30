@@ -209,7 +209,25 @@ in
   };
 
   # Mihomo with Tproxy supprt start
-  # 1. 启用 Mihomo 与 Web UI
+  
+   # 0. 创建一个固定数字 UID (如 998) 的系统用户
+  users.users.mihomo = {
+    isSystemUser = true;
+    uid = 998;
+    group = "mihomo";
+  };
+  users.groups.mihomo = {
+    gid = 998;
+  };
+
+  # 1. 让 mihomo 服务固定以该 UID 运行
+  systemd.services.mihomo.serviceConfig = {
+    DynamicUser = lib.mkForce false;
+    User = "mihomo";
+    Group = "mihomo";
+  };
+
+  # 2. 启用 Mihomo 与 Web UI
   services.mihomo = {
     enable = true;
     configFile = "/etc/mihomo/config.yaml";
@@ -217,13 +235,13 @@ in
     tunMode = true;
   };
 
-  # 2. 启用 nftables 与防火墙放行
+  # 3. 启用 nftables 与防火墙放行
   networking.nftables.enable = true;
   networking.firewall.checkReversePath = "loose";
   networking.firewall.allowedTCPPorts = [ 7893 ];
   networking.firewall.allowedUDPPorts = [ 7893 ];
 
-  # 3. 双栈 nftables 规则集（含 TPROXY 与 53 端口 DNS 劫持）
+  # 4. 双栈 nftables 规则集（含 TPROXY 与 53 端口 DNS 劫持）
   networking.nftables.ruleset = ''
     table inet mihomo_tproxy {
       set local_ipv4 {
@@ -260,43 +278,34 @@ in
         }
       }
 
-      # 劫持本机发往外部的 53 端口 DNS 请求至 Mihomo DNS (1053)
       chain dns_hijack {
         type nat hook output priority dstnat; policy accept;
-        # 放行 Mihomo 自身发出的上游 DNS 查询
+        meta skuid 998 return
         meta mark 666 return
         meta l4proto { tcp, udp } th dport 53 redirect to :1053
       }
 
       chain prerouting {
         type filter hook prerouting priority mangle; policy accept;
-        # 放行保留/局域网段（注意：不包含 198.18.0.0/16 和 fdfe:dcba:9876::/64 的 FakeIP 段）
         ip daddr @local_ipv4 return
         ip6 daddr @local_ipv6 return
-
-        # 分别将重路由后的 IPv4 和 IPv6 流量交由 Mihomo TPROXY 端口处理
         meta nfproto ipv4 meta l4proto { tcp, udp } meta mark 1 tproxy ip to 127.0.0.1:7893 accept
         meta nfproto ipv6 meta l4proto { tcp, udp } meta mark 1 tproxy ip6 to [::1]:7893 accept
       }
 
       chain output {
         type route hook output priority mangle; policy accept;
-        # 核心防回环：放行 Mihomo 自身带有 routing-mark 666 的出站流量
+        meta skuid 998 return
         meta mark 666 return
-        # 53 端口已由 dns_hijack 链处理，此处跳过避免重复打标
         meta l4proto { tcp, udp } th dport 53 return
-
-        # 放行保留/局域网段
         ip daddr @local_ipv4 return
         ip6 daddr @local_ipv6 return
-
-        # 其余本机出站双栈流量打上 mark 1，触发策略路由送回 prerouting 链
         meta l4proto { tcp, udp } meta mark set 1 accept
       }
     }
   '';
 
-  # 4. 配置双栈策略路由服务
+  # 5. 配置双栈策略路由服务
   systemd.services.mihomo-tproxy-route = {
     description = "Setup dual-stack policy routing for Mihomo TPROXY";
     after = [
