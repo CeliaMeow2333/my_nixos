@@ -38,18 +38,23 @@ in
   # ===========================================================================
 
   nix.settings = {
-    experimental-features = [ "nix-command" "flakes" ];
+    experimental-features = [
+      "nix-command"
+      "flakes"
+    ];
 
     # When inChina = true: replace the default cache with domestic mirrors so
     # that `nix` commands resolve binaries from USTC / NJU / TUNA instead of
     # the often-blocked cache.nixos.org.
     # When inChina = false: this attribute is simply absent and Nix falls back
     # to its default (cache.nixos.org).
-    substituters = lib.mkIf inChina (lib.mkForce [
-      "https://mirrors.ustc.edu.cn/nix-channels/store"
-      "https://mirrors.nju.edu.cn/nix-channels/store"
-      "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
-    ]);
+    substituters = lib.mkIf inChina (
+      lib.mkForce [
+        "https://mirrors.ustc.edu.cn/nix-channels/store"
+        "https://mirrors.nju.edu.cn/nix-channels/store"
+        "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
+      ]
+    );
 
     # sfd-nix ships prebuilt sing-box closures on Cachix.
     # cache.nixos.org fills gaps (newer packages the China mirrors may not carry).
@@ -88,14 +93,15 @@ in
   # NOTE: system.nssModules = [] is intentionally NOT set — it breaks glibc DNS.
   boot.kernel.sysctl = {
     # Needed by Docker networking.
-    "net.ipv4.ip_forward"          = 1;
+    "net.ipv4.ip_forward" = 1;
     "net.ipv6.conf.all.forwarding" = 1;
-  } // lib.optionalAttrs inChina {
+  }
+  // lib.optionalAttrs inChina {
     # Required only by Mihomo TProxy.
-    "net.ipv4.conf.all.route_localnet"     = 1;
+    "net.ipv4.conf.all.route_localnet" = 1;
     "net.ipv4.conf.default.route_localnet" = 1;
-    "net.ipv4.conf.all.rp_filter"          = 0;
-    "net.ipv4.conf.default.rp_filter"      = 0;
+    "net.ipv4.conf.all.rp_filter" = 0;
+    "net.ipv4.conf.default.rp_filter" = 0;
   };
 
   # ===========================================================================
@@ -108,8 +114,12 @@ in
   # Firewall — base rules apply everywhere; TProxy port opened only in China.
   networking.firewall = {
     enable = true;
-    checkReversePath = !inChina;        # must be false for TProxy; safe elsewhere
-    trustedInterfaces = [ "lo" "docker0" "waydroid0" ];
+    checkReversePath = !inChina; # must be false for TProxy; safe elsewhere
+    trustedInterfaces = [
+      "lo"
+      "docker0"
+      "waydroid0"
+    ];
     allowedTCPPorts = lib.optionals inChina [ 7893 ];
     allowedUDPPorts = lib.optionals inChina [ 7893 ];
   };
@@ -130,7 +140,7 @@ in
   # Desktop — GNOME on Wayland (GDM)
   # ===========================================================================
 
-  services.xserver.enable = false;           # X11 not needed; Wayland only
+  services.xserver.enable = false; # X11 not needed; Wayland only
   services.displayManager.gdm.enable = true;
   services.desktopManager.gnome.enable = true;
 
@@ -142,11 +152,11 @@ in
     enable = true;
     type = "fcitx5";
     fcitx5.addons = with pkgs; [
-      qt6Packages.fcitx5-chinese-addons  # Pinyin, Cantonese, etc.
-      fcitx5-mozc                         # Japanese
-      fcitx5-rime                         # Rime engine
-      rime-ice                            # Rime Ice schema (Pinyin / Jyutping)
-      rime-data                           # Base Rime data
+      qt6Packages.fcitx5-chinese-addons # Pinyin, Cantonese, etc.
+      fcitx5-mozc # Japanese
+      fcitx5-rime # Rime engine
+      rime-ice # Rime Ice schema (Pinyin / Jyutping)
+      rime-data # Base Rime data
     ];
   };
 
@@ -168,8 +178,8 @@ in
   # Hardware
   # ===========================================================================
 
-  hardware.amdgpu.opencl.enable = true;   # GPU compute (OpenCL)
-  hardware.graphics.enable32Bit = true;   # 32-bit OpenGL/Vulkan for Steam
+  hardware.amdgpu.opencl.enable = true; # GPU compute (OpenCL)
+  hardware.graphics.enable32Bit = true; # 32-bit OpenGL/Vulkan for Steam
 
   # ===========================================================================
   # Power management
@@ -204,8 +214,16 @@ in
     User = "mihomo";
     Group = "mihomo";
     ReadWritePaths = [ "/var/lib/private/mihomo" ];
-    AmbientCapabilities  = [ "CAP_NET_ADMIN" "CAP_NET_BIND_SERVICE" "CAP_NET_RAW" ];
-    CapabilityBoundingSet = [ "CAP_NET_ADMIN" "CAP_NET_BIND_SERVICE" "CAP_NET_RAW" ];
+    AmbientCapabilities = [
+      "CAP_NET_ADMIN"
+      "CAP_NET_BIND_SERVICE"
+      "CAP_NET_RAW"
+    ];
+    CapabilityBoundingSet = [
+      "CAP_NET_ADMIN"
+      "CAP_NET_BIND_SERVICE"
+      "CAP_NET_RAW"
+    ];
   };
 
   services.mihomo = lib.mkIf inChina {
@@ -281,7 +299,10 @@ in
   # Policy routing: fwmark 1 → table 100 (loopback catch-all), dual-stack.
   systemd.services.mihomo-tproxy-route = lib.mkIf inChina {
     description = "Dual-stack policy routing for Mihomo TProxy";
-    after = [ "network-pre.target" "nftables.service" ];
+    after = [
+      "network-pre.target"
+      "nftables.service"
+    ];
     wantedBy = [ "multi-user.target" ];
     serviceConfig = {
       Type = "oneshot";
@@ -345,7 +366,12 @@ in
   users.users.celia = {
     isNormalUser = true;
     description = "Celia";
-    extraGroups = [ "networkmanager" "wheel" "libvirtd" "docker" ];
+    extraGroups = [
+      "networkmanager"
+      "wheel"
+      "libvirtd"
+      "docker"
+    ];
     packages = with pkgs; [
       # Communication
       telegram-desktop
@@ -401,14 +427,14 @@ in
     gnumake
 
     # Nix tooling
-    nil          # Nix LSP
-    nixfmt       # Nix formatter
+    nil # Nix LSP
+    nixfmt # Nix formatter
 
     # Development languages & runtimes
     go
     gcc
     nodejs
-    uv           # Python package manager
+    uv # Python package manager
 
     # Network / proxy tools
     dig
@@ -421,7 +447,7 @@ in
     # AI assistants
     goose
     goose-desktop
-    antigravity-fhs
+    antigravity-ide-fhs
 
     # AppImage support
     appimage-run
@@ -477,8 +503,8 @@ in
   # Services
   # ===========================================================================
 
-  services.printing.enable = true;   # CUPS
-  services.usbmuxd.enable = true;    # iOS USB pairing
+  services.printing.enable = true; # CUPS
+  services.usbmuxd.enable = true; # iOS USB pairing
 
   # Ollama (local LLM inference) — disabled by default; switch to ollama-cuda
   # or ollama-rocm if your GPU needs a different backend.
