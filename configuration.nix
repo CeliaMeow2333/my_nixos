@@ -203,10 +203,6 @@ in
     # jack.enable = true;
   };
 
-  programs.throne = {
-    enable = true;
-    tunMode.enable = true;
-  };
 
   # Mihomo with Tproxy supprt start
 
