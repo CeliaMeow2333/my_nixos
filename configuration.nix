@@ -369,7 +369,7 @@ in
     "z /var/lib/private 0755 root root -"
     "d /var/lib/private/mihomo 0755 998 998 -"
     "L+ /var/lib/private/mihomo/GeoIP.dat - 998 998 - ${pkgs.v2ray-geoip}/share/v2ray/geoip.dat"
-    "L+ /var/lib/private/mihomo/GeoSite.dat - 998 998 - ${pkgs.v2ray-domain-list-community}/share/v2ray/dlc.dat"
+    "L+ /var/lib/private/mihomo/GeoSite.dat - 998 998 - ${pkgs.v2ray-domain-list-community}/share/v2ray/geosite.dat"
   ];
 
   # Mihomo with tproxy ends
