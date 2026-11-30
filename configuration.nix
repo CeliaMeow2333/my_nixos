@@ -209,8 +209,8 @@ in
   };
 
   # Mihomo with Tproxy supprt start
-  
-   # 0. 创建一个固定数字 UID (如 998) 的系统用户
+
+  # 0. 创建固定 UID 998 的系统用户
   users.users.mihomo = {
     isSystemUser = true;
     uid = 998;
@@ -220,16 +220,24 @@ in
     gid = 998;
   };
 
-  # 1. 让 mihomo 服务固定以该 UID 运行
+  # 1. Mihomo 服务与权限配置
   systemd.services.mihomo.serviceConfig = {
     DynamicUser = lib.mkForce false;
     User = "mihomo";
     Group = "mihomo";
-    ReadWritePaths = [ "/var/lib/private/mihomo" ];AmbientCapabilities = [ "CAP_NET_ADMIN" "CAP_NET_BIND_SERVICE" "CAP_NET_RAW" ];
-    CapabilityBoundingSet = [ "CAP_NET_ADMIN" "CAP_NET_BIND_SERVICE" "CAP_NET_RAW" ];
+    ReadWritePaths = [ "/var/lib/private/mihomo" ];
+    AmbientCapabilities = [
+      "CAP_NET_ADMIN"
+      "CAP_NET_BIND_SERVICE"
+      "CAP_NET_RAW"
+    ];
+    CapabilityBoundingSet = [
+      "CAP_NET_ADMIN"
+      "CAP_NET_BIND_SERVICE"
+      "CAP_NET_RAW"
+    ];
   };
 
-  # 2. 启用 Mihomo 与 Web UI
   services.mihomo = {
     enable = true;
     configFile = "/etc/mihomo/config.yaml";
@@ -237,15 +245,12 @@ in
     tunMode = true;
   };
 
-  # 3. 启用 nftables 与防火墙放行
-
+  # 2. 内核网络与防火墙配置（注意：已移除破坏 glibc 解析的 system.nssModules = []）
   boot.kernel.sysctl = {
     "net.ipv4.ip_forward" = 1;
     "net.ipv6.conf.all.forwarding" = 1;
-    # 允许本地回环处理非 127.0.0.0/8 地址（解决源 IP 为 192.168.1.4 与 FakeIP 198.18.x.x 交互时的丢包）
     "net.ipv4.conf.all.route_localnet" = 1;
     "net.ipv4.conf.default.route_localnet" = 1;
-    # 彻底关闭反向路径过滤
     "net.ipv4.conf.all.rp_filter" = 0;
     "net.ipv4.conf.default.rp_filter" = 0;
   };
@@ -253,17 +258,20 @@ in
   services.udev.extraRules = ''
     ACTION=="add", SUBSYSTEM=="net", RUN+="${pkgs.procps}/bin/sysctl -w net.ipv4.conf.%k.rp_filter=0 net.ipv4.conf.%k.route_localnet=1"
   '';
+
   networking.firewall = {
     enable = true;
-    checkReversePath = "loose";
-    trustedInterfaces = [ "lo" "docker0" "waydroid0" ];
+    checkReversePath = false;
+    trustedInterfaces = [
+      "lo"
+      "docker0"
+      "waydroid0"
+    ];
     allowedTCPPorts = [ 7893 ];
     allowedUDPPorts = [ 7893 ];
   };
-  services.nscd.enable = false;
-  system.nssModules = lib.mkForce [];
 
-  # 4. 双栈 nftables 规则集（含 TPROXY 与 53 端口 DNS 劫持）
+  # 3. 修正后的双栈 nftables 规则集
   networking.nftables.enable = true;
   networking.nftables.ruleset = ''
     table inet mihomo_tproxy {
@@ -301,24 +309,23 @@ in
         }
       }
 
+      # 优先级设为 -150 (高于 Docker 的 iptables nat 链)，确保本机 53 端口 DNS 100% 被劫持
       chain dns_hijack {
-        type nat hook output priority dstnat; policy accept;
+        type nat hook output priority -150; policy accept;
         meta skuid 998 return
         meta mark 666 return
         meta l4proto { tcp, udp } th dport 53 counter redirect to :1053
       }
 
+      # 仅接管经策略路由送回 lo 的本机流量，明确指向 127.0.0.1:7893 和 [::1]:7893
       chain prerouting {
         type filter hook prerouting priority mangle; policy accept;
-        # 已匹配本机透明套接字的数据包直接放行（防止回包二次匹配）
-        socket transparent 1 meta mark set 1 accept
         ip daddr @local_ipv4 return
         ip6 daddr @local_ipv6 return
 
-        meta nfproto ipv4 meta l4proto { tcp, udp } meta mark 1 counter tproxy ip to :7893 accept
-        meta nfproto ipv6 meta l4proto { tcp, udp } meta mark 1 counter tproxy ip6 to :7893 accept
+        iifname "lo" meta nfproto ipv4 meta l4proto { tcp, udp } meta mark 1 counter tproxy ip to 127.0.0.1:7893 accept
+        iifname "lo" meta nfproto ipv6 meta l4proto { tcp, udp } meta mark 1 counter tproxy ip6 to [::1]:7893 accept
       }
-
 
       chain output {
         type route hook output priority mangle; policy accept;
@@ -332,7 +339,7 @@ in
     }
   '';
 
-  # 5. 配置双栈策略路由服务
+  # 4. 幂等双栈策略路由服务
   systemd.services.mihomo-tproxy-route = {
     description = "Setup dual-stack policy routing for Mihomo TPROXY";
     after = [
@@ -344,43 +351,32 @@ in
       Type = "oneshot";
       RemainAfterExit = true;
       ExecStart = pkgs.writeShellScript "mihomo-route-up" ''
+        ${pkgs.iproute2}/bin/ip -4 rule del fwmark 1 table 100 2>/dev/null || true
         ${pkgs.iproute2}/bin/ip -4 rule add fwmark 1 table 100
-        ${pkgs.iproute2}/bin/ip -4 route add local 0.0.0.0/0 dev lo table 100
+        ${pkgs.iproute2}/bin/ip -4 route replace local 0.0.0.0/0 dev lo table 100
+
+        ${pkgs.iproute2}/bin/ip -6 rule del fwmark 1 table 100 2>/dev/null || true
         ${pkgs.iproute2}/bin/ip -6 rule add fwmark 1 table 100
-        ${pkgs.iproute2}/bin/ip -6 route add local ::/0 dev lo table 100
+        ${pkgs.iproute2}/bin/ip -6 route replace local ::/0 dev lo table 100
       '';
       ExecStop = pkgs.writeShellScript "mihomo-route-down" ''
-        ${pkgs.iproute2}/bin/ip -4 rule del fwmark 1 table 100 || true
-        ${pkgs.iproute2}/bin/ip -4 route del local 0.0.0.0/0 dev lo table 100 || true
-        ${pkgs.iproute2}/bin/ip -6 rule del fwmark 1 table 100 || true
-        ${pkgs.iproute2}/bin/ip -6 route del local ::/0 dev lo dev lo table 100 || true
+        ${pkgs.iproute2}/bin/ip -4 rule del fwmark 1 table 100 2>/dev/null || true
+        ${pkgs.iproute2}/bin/ip -4 route del local 0.0.0.0/0 dev lo table 100 2>/dev/null || true
+        ${pkgs.iproute2}/bin/ip -6 rule del fwmark 1 table 100 2>/dev/null || true
+        ${pkgs.iproute2}/bin/ip -6 route del local ::/0 dev lo table 100 2>/dev/null || true
       '';
     };
   };
 
-  # 5. 将 nixpkgs 预置的地理数据库软链接到 Mihomo 状态目录
+  # 5. 离线 GeoIP/GeoSite 软链接
   systemd.tmpfiles.rules = [
     "z /var/lib/private 0755 root root -"
     "d /var/lib/private/mihomo 0755 998 998 -"
     "L+ /var/lib/private/mihomo/GeoIP.dat - 998 998 - ${pkgs.v2ray-geoip}/share/v2ray/geoip.dat"
     "L+ /var/lib/private/mihomo/GeoSite.dat - 998 998 - ${pkgs.v2ray-domain-list-community}/share/v2ray/dlc.dat"
-    "d /var/lib/mihomo 0755 998 998 -"
-    "L+ /var/lib/mihomo/geoip.dat - 998 998 - ${pkgs.v2ray-geoip}/share/v2ray/geoip.dat"
-    "L+ /var/lib/mihomo/geosite.dat - 998 998 - ${pkgs.v2ray-domain-list-community}/share/v2ray/dlc.dat"
-    # 同时软链接一个 Country.mmdb 兜底
-    "L+ /var/lib/mihomo/Country.mmdb - 998 998 - ${pkgs.dbip-country-lite}/share/dbip/dbip-country-lite.mmdb"
   ];
 
-  # 6. 清除 Docker 与 Waydroid 冲突
-  system.activationScripts.cleanIptablesConflict = ''
-    ${pkgs.iptables}/bin/iptables -t raw -F 2>/dev/null || true
-    ${pkgs.iptables}/bin/ip6tables -t raw -F 2>/dev/null || true
-    ${pkgs.iptables}/bin/iptables -t mangle -F 2>/dev/null || true
-    ${pkgs.iptables}/bin/ip6tables -t mangle -F 2>/dev/null || true
-  '';
-
-
-  # Mihomo with Tproxy end
+  # Mihomo with tproxy ends
 
   services.ollama = {
     enable = false;
