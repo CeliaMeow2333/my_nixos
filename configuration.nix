@@ -248,7 +248,7 @@ in
   networking.firewall = {
     enable = true;
     checkReversePath = "loose";
-    trustedInterfaces = [ "lo" ];
+    trustedInterfaces = [ "lo" "docker0" ];
     allowedTCPPorts = [ 7893 ];
     allowedUDPPorts = [ 7893 ];
   };
@@ -372,9 +372,23 @@ in
   programs.zsh.enable = true;
   users.defaultUserShell = pkgs.zsh;
 
+  virtualisation.docker = {
+    enable = true;
+    daemon.settings = {
+      # 允许 Docker 正常使用双栈网络，但不干预主机默认转发策略
+      ip-forward = true;
+      ip-masq = true;
+    };
+  };
+
+  # 在每次启动防火墙或 Docker 后，清空 Docker 注入到 raw 表的阻断规则
+  systemd.services.docker.postStart = ''
+    ${pkgs.iptables}/bin/iptables -t raw -F || true
+    ${pkgs.iptables}/bin/ip6tables -t raw -F || true
+  '';
+
   # Enable touchpad support (enabled default in most desktopManager).
   # services.libinput.enable = true;
-  virtualisation.docker.enable = true;
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.users."celia" = {
     isNormalUser = true;
