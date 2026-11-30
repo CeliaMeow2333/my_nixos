@@ -324,7 +324,7 @@ in
         ip6 daddr @local_ipv6 return
 
         iifname "lo" meta nfproto ipv4 meta l4proto { tcp, udp } meta mark 1 counter tproxy ip to 127.0.0.1:7893 accept
-        iifname "lo" meta nfproto ipv6 meta l4proto { tcp, udp } meta mark 1 counter tproxy ip6 to [::1]:7893 accept
+        iifname "lo" meta nfproto ipv6 meta l4proto { tcp, udp } meta mark 1 counter tproxy ip6 to :7893 accept
       }
 
       chain output {
