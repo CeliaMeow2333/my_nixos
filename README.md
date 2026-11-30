@@ -40,11 +40,11 @@ nixos-generate-config
 
 ```bash
 # As root (config lives in /etc/nixos which is owned by root)
-git clone <your-repo-url> /etc/nixos
+git clone https://github.com/CeliaMeow2333/my_nixos.git /etc/nixos
 # If /etc/nixos already exists:
 cp /etc/nixos/hardware-configuration.nix /tmp/hardware-configuration.nix
 rm -rf /etc/nixos
-git clone <your-repo-url> /etc/nixos
+git clone https://github.com/CeliaMeow2333/my_nixos.git /etc/nixos
 cp /tmp/hardware-configuration.nix /etc/nixos/hardware-configuration.nix
 ```
 
