@@ -225,7 +225,7 @@ in
     DynamicUser = lib.mkForce false;
     User = "mihomo";
     Group = "mihomo";
-    StateDirectory = "mihomo";
+    StateDirectory = lib.mkForce "mihomo";
   };
 
   # 2. 启用 Mihomo 与 Web UI
@@ -334,12 +334,12 @@ in
 
   # 5. 将 nixpkgs 预置的地理数据库软链接到 Mihomo 状态目录
   systemd.tmpfiles.rules = [
-    "d /var/lib/mihomo 0750 998 998 -"
-    "L+ /var/lib/mihomo/geoip.metadb - 998 998 - /etc/mihomo/geoip.metadb"
-    "L+ /var/lib/mihomo/Country.mmdb - 998 998 - ${pkgs.dbip-country-lite}/share/dbip/dbip-country-lite.mmdb"
+    "d /var/lib/mihomo 0755 998 998 -"
     "L+ /var/lib/mihomo/geoip.dat - 998 998 - ${pkgs.v2ray-geoip}/share/v2ray/geoip.dat"
     "L+ /var/lib/mihomo/geosite.dat - 998 998 - ${pkgs.v2ray-domain-list-community}/share/v2ray/dlc.dat"
-];
+    # 同时软链接一个 Country.mmdb 兜底
+    "L+ /var/lib/mihomo/Country.mmdb - 998 998 - ${pkgs.dbip-country-lite}/share/dbip/dbip-country-lite.mmdb"
+  ];
 
 
   # Mihomo with Tproxy end
