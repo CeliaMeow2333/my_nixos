@@ -284,16 +284,16 @@ in
         type nat hook output priority dstnat; policy accept;
         meta skuid 998 return
         meta mark 666 return
-        meta l4proto { tcp, udp } th dport 53 redirect to :1053
+        meta l4proto { tcp, udp } th dport 53 counter redirect to :1053
       }
 
       chain prerouting {
         type filter hook prerouting priority mangle; policy accept;
         ip daddr @local_ipv4 return
         ip6 daddr @local_ipv6 return
-        # 仅接管经策略路由送回 lo 接口的本机流量，直接交由 7893 端口
-        iifname "lo" meta nfproto ipv4 meta l4proto { tcp, udp } meta mark 1 tproxy ip to :7893 accept
-        iifname "lo" meta nfproto ipv6 meta l4proto { tcp, udp } meta mark 1 tproxy ip6 to :7893 accept
+
+        meta nfproto ipv4 meta l4proto { tcp, udp } meta mark 1 counter tproxy ip to 127.0.0.1:7893 accept
+        meta nfproto ipv6 meta l4proto { tcp, udp } meta mark 1 counter tproxy ip6 to [::1]:7893 accept
       }
 
       chain output {
@@ -303,7 +303,7 @@ in
         meta l4proto { tcp, udp } th dport 53 return
         ip daddr @local_ipv4 return
         ip6 daddr @local_ipv6 return
-        meta l4proto { tcp, udp } meta mark set 1 accept
+        meta l4proto { tcp, udp } counter meta mark set 1 accept
       }
     }
   '';
