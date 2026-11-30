@@ -54,12 +54,12 @@ Open `configuration.nix` and update the values marked below before rebuilding:
 
 | Setting | Location | What to change |
 |---|---|---|
-| `networking.hostName` | line ~156 | Your desired hostname |
-| `time.timeZone` | line ~167 | Your local timezone (e.g. `"Europe/London"`) |
-| `users.users."celia"` | line ~403 | Rename to your username; adjust groups as needed |
-| `users.extraGroups.vboxusers.members` | line ~479 | Replace `"your-username"` with your actual username |
-| `boot.loader.efi.efiSysMountPoint` | line ~151 | Change if your ESP is mounted at `/boot` instead of `/efi` |
-| `nix.settings.substituters` | line ~85 | Replace China mirrors with ones near you (or remove and use `cache.nixos.org` only) |
+| **`inChina`** | top of `let` block | `true` = China mirrors + Mihomo TProxy; `false` = standard cache, no proxy |
+| `networking.hostName` | Networking section | Your desired hostname |
+| `time.timeZone` | Locale & time section | Your local timezone (e.g. `"Europe/London"`) |
+| `users.users."celia"` | Users section | Rename to your username; adjust groups as needed |
+| `users.extraGroups.vboxusers.members` | Virtualisation section | Update if you renamed the user |
+| `boot.loader.efi.efiSysMountPoint` | Boot section | Change if your ESP is at `/boot` instead of `/efi` |
 
 ### 4. Supply the Mihomo config
 

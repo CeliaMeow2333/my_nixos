@@ -4,6 +4,18 @@
 { pkgs, lib, ... }:
 
 let
+  # ── Location flag ────────────────────────────────────────────────────────────
+  # Set to `true`  when running in mainland China:
+  #   • primary Nix binary cache → USTC / NJU / TUNA mirrors
+  #   • Mihomo transparent proxy (TProxy) service → enabled
+  #
+  # Set to `false` when outside mainland China:
+  #   • primary Nix binary cache → cache.nixos.org (default)
+  #   • Mihomo TProxy            → disabled
+  inChina = true;
+
+  # ── Package tweaks ───────────────────────────────────────────────────────────
+
   # WeMeet's native Wayland camera preview fails with EGL_NO_SURFACE on X11
   # windows.  Force it through XWayland by making the XWayland wrapper the
   # default `wemeet` binary.
@@ -26,18 +38,18 @@ in
   # ===========================================================================
 
   nix.settings = {
-    experimental-features = [
-      "nix-command"
-      "flakes"
-    ];
+    experimental-features = [ "nix-command" "flakes" ];
 
-    # Primary substituters — China mirrors for faster downloads in mainland China.
-    # Remove or replace these if you are outside China.
-    substituters = lib.mkForce [
+    # When inChina = true: replace the default cache with domestic mirrors so
+    # that `nix` commands resolve binaries from USTC / NJU / TUNA instead of
+    # the often-blocked cache.nixos.org.
+    # When inChina = false: this attribute is simply absent and Nix falls back
+    # to its default (cache.nixos.org).
+    substituters = lib.mkIf inChina (lib.mkForce [
       "https://mirrors.ustc.edu.cn/nix-channels/store"
       "https://mirrors.nju.edu.cn/nix-channels/store"
       "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
-    ];
+    ]);
 
     # sfd-nix ships prebuilt sing-box closures on Cachix.
     # cache.nixos.org fills gaps (newer packages the China mirrors may not carry).
@@ -72,12 +84,40 @@ in
 
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
+  # Kernel tunables required for Docker forwarding and (when inChina) TProxy.
+  # NOTE: system.nssModules = [] is intentionally NOT set — it breaks glibc DNS.
+  boot.kernel.sysctl = {
+    # Needed by Docker networking.
+    "net.ipv4.ip_forward"          = 1;
+    "net.ipv6.conf.all.forwarding" = 1;
+  } // lib.optionalAttrs inChina {
+    # Required only by Mihomo TProxy.
+    "net.ipv4.conf.all.route_localnet"     = 1;
+    "net.ipv4.conf.default.route_localnet" = 1;
+    "net.ipv4.conf.all.rp_filter"          = 0;
+    "net.ipv4.conf.default.rp_filter"      = 0;
+  };
+
   # ===========================================================================
   # Networking
   # ===========================================================================
 
   networking.hostName = "nixos";
   networking.networkmanager.enable = true;
+
+  # Firewall — base rules apply everywhere; TProxy port opened only in China.
+  networking.firewall = {
+    enable = true;
+    checkReversePath = !inChina;        # must be false for TProxy; safe elsewhere
+    trustedInterfaces = [ "lo" "docker0" "waydroid0" ];
+    allowedTCPPorts = lib.optionals inChina [ 7893 ];
+    allowedUDPPorts = lib.optionals inChina [ 7893 ];
+  };
+
+  # Apply rp_filter=0 to new interfaces as they appear (Mihomo only).
+  services.udev.extraRules = lib.optionalString inChina ''
+    ACTION=="add", SUBSYSTEM=="net", RUN+="${pkgs.procps}/bin/sysctl -w net.ipv4.conf.%k.rp_filter=0 net.ipv4.conf.%k.route_localnet=1"
+  '';
 
   # ===========================================================================
   # Locale & time
@@ -90,7 +130,7 @@ in
   # Desktop — GNOME on Wayland (GDM)
   # ===========================================================================
 
-  services.xserver.enable = false; # X11 not needed; using Wayland only
+  services.xserver.enable = false;           # X11 not needed; Wayland only
   services.displayManager.gdm.enable = true;
   services.desktopManager.gnome.enable = true;
 
@@ -102,11 +142,11 @@ in
     enable = true;
     type = "fcitx5";
     fcitx5.addons = with pkgs; [
-      qt6Packages.fcitx5-chinese-addons # Pinyin, Cantonese, etc.
-      fcitx5-mozc # Japanese
-      fcitx5-rime # Rime engine
-      rime-ice # Rime ice schema (Pinyin / Jyutping)
-      rime-data # Base Rime data
+      qt6Packages.fcitx5-chinese-addons  # Pinyin, Cantonese, etc.
+      fcitx5-mozc                         # Japanese
+      fcitx5-rime                         # Rime engine
+      rime-ice                            # Rime Ice schema (Pinyin / Jyutping)
+      rime-data                           # Base Rime data
     ];
   };
 
@@ -128,8 +168,8 @@ in
   # Hardware
   # ===========================================================================
 
-  hardware.amdgpu.opencl.enable = true; # GPU compute (OpenCL)
-  hardware.graphics.enable32Bit = true; # 32-bit OpenGL/Vulkan for Steam
+  hardware.amdgpu.opencl.enable = true;   # GPU compute (OpenCL)
+  hardware.graphics.enable32Bit = true;   # 32-bit OpenGL/Vulkan for Steam
 
   # ===========================================================================
   # Power management
@@ -139,87 +179,53 @@ in
   services.tlp.enable = true;
 
   # ===========================================================================
-  # Transparent proxy — Mihomo (TProxy + nftables)
+  # Transparent proxy — Mihomo TProxy + nftables   [inChina only]
   #
   # Traffic flow:
   #   output chain  →  fwmark 1  →  policy route table 100  →  loopback
   #   prerouting chain  →  tproxy  →  Mihomo :7893
   #   dns_hijack chain  →  redirect port 53  →  Mihomo :1053
+  #
+  # Prerequisite: place your proxy config at /etc/mihomo/config.yaml
+  #               (not tracked in git — contains API keys / subscription URLs).
   # ===========================================================================
 
   # Dedicated system user with a fixed UID so nftables can match by skuid.
-  users.users.mihomo = {
+  users.users.mihomo = lib.mkIf inChina {
     isSystemUser = true;
     uid = 998;
     group = "mihomo";
   };
-  users.groups.mihomo.gid = 998;
+  users.groups.mihomo = lib.mkIf inChina { gid = 998; };
 
   # Grant Mihomo the network capabilities it needs and point it at our config.
-  systemd.services.mihomo.serviceConfig = {
+  systemd.services.mihomo.serviceConfig = lib.mkIf inChina {
     DynamicUser = lib.mkForce false;
     User = "mihomo";
     Group = "mihomo";
     ReadWritePaths = [ "/var/lib/private/mihomo" ];
-    AmbientCapabilities = [
-      "CAP_NET_ADMIN"
-      "CAP_NET_BIND_SERVICE"
-      "CAP_NET_RAW"
-    ];
-    CapabilityBoundingSet = [
-      "CAP_NET_ADMIN"
-      "CAP_NET_BIND_SERVICE"
-      "CAP_NET_RAW"
-    ];
+    AmbientCapabilities  = [ "CAP_NET_ADMIN" "CAP_NET_BIND_SERVICE" "CAP_NET_RAW" ];
+    CapabilityBoundingSet = [ "CAP_NET_ADMIN" "CAP_NET_BIND_SERVICE" "CAP_NET_RAW" ];
   };
 
-  services.mihomo = {
+  services.mihomo = lib.mkIf inChina {
     enable = true;
-    configFile = "/etc/mihomo/config.yaml"; # provide this file separately
+    configFile = "/etc/mihomo/config.yaml";
     webui = pkgs.metacubexd;
     tunMode = true;
   };
 
   # Offline GeoIP / GeoSite data symlinked into Mihomo's state directory.
-  systemd.tmpfiles.rules = [
+  systemd.tmpfiles.rules = lib.optionals inChina [
     "z /var/lib/private           0755 root root -"
     "d /var/lib/private/mihomo    0755 998  998  -"
     "L+ /var/lib/private/mihomo/GeoIP.dat   - 998 998 - ${pkgs.v2ray-geoip}/share/v2ray/geoip.dat"
     "L+ /var/lib/private/mihomo/GeoSite.dat - 998 998 - ${pkgs.v2ray-domain-list-community}/share/v2ray/geosite.dat"
   ];
 
-  # Kernel tunables required for TProxy + policy routing.
-  # system.nssModules = [] is intentionally NOT set here — it breaks glibc DNS.
-  boot.kernel.sysctl = {
-    "net.ipv4.ip_forward" = 1;
-    "net.ipv6.conf.all.forwarding" = 1;
-    "net.ipv4.conf.all.route_localnet" = 1;
-    "net.ipv4.conf.default.route_localnet" = 1;
-    "net.ipv4.conf.all.rp_filter" = 0;
-    "net.ipv4.conf.default.rp_filter" = 0;
-  };
-
-  # Apply rp_filter=0 to every network interface as it appears.
-  services.udev.extraRules = ''
-    ACTION=="add", SUBSYSTEM=="net", RUN+="${pkgs.procps}/bin/sysctl -w net.ipv4.conf.%k.rp_filter=0 net.ipv4.conf.%k.route_localnet=1"
-  '';
-
-  # Firewall: allow the TProxy port; trust loopback and virtual interfaces.
-  networking.firewall = {
-    enable = true;
-    checkReversePath = false;
-    trustedInterfaces = [
-      "lo"
-      "docker0"
-      "waydroid0"
-    ];
-    allowedTCPPorts = [ 7893 ];
-    allowedUDPPorts = [ 7893 ];
-  };
-
   # nftables ruleset: DNS hijack → TProxy → policy routing.
-  networking.nftables.enable = true;
-  networking.nftables.ruleset = ''
+  networking.nftables.enable = inChina;
+  networking.nftables.ruleset = lib.mkIf inChina ''
     table inet mihomo_tproxy {
 
       # RFC-defined non-routable IPv4 ranges — bypass proxy for these.
@@ -273,12 +279,9 @@ in
   '';
 
   # Policy routing: fwmark 1 → table 100 (loopback catch-all), dual-stack.
-  systemd.services.mihomo-tproxy-route = {
+  systemd.services.mihomo-tproxy-route = lib.mkIf inChina {
     description = "Dual-stack policy routing for Mihomo TProxy";
-    after = [
-      "network-pre.target"
-      "nftables.service"
-    ];
+    after = [ "network-pre.target" "nftables.service" ];
     wantedBy = [ "multi-user.target" ];
     serviceConfig = {
       Type = "oneshot";
@@ -293,10 +296,10 @@ in
         ${pkgs.iproute2}/bin/ip -6 route replace local ::/0 dev lo table 100
       '';
       ExecStop = pkgs.writeShellScript "mihomo-route-down" ''
-        ${pkgs.iproute2}/bin/ip -4 rule  del fwmark 1 table 100            2>/dev/null || true
-        ${pkgs.iproute2}/bin/ip -4 route del local 0.0.0.0/0 dev lo table 100 2>/dev/null || true
-        ${pkgs.iproute2}/bin/ip -6 rule  del fwmark 1 table 100            2>/dev/null || true
-        ${pkgs.iproute2}/bin/ip -6 route del local ::/0      dev lo table 100 2>/dev/null || true
+        ${pkgs.iproute2}/bin/ip -4 rule  del fwmark 1 table 100                2>/dev/null || true
+        ${pkgs.iproute2}/bin/ip -4 route del local 0.0.0.0/0 dev lo table 100  2>/dev/null || true
+        ${pkgs.iproute2}/bin/ip -6 rule  del fwmark 1 table 100                2>/dev/null || true
+        ${pkgs.iproute2}/bin/ip -6 route del local ::/0      dev lo table 100  2>/dev/null || true
       '';
     };
   };
@@ -314,8 +317,8 @@ in
     };
   };
   # Docker injects blocking rules into the raw table on startup; flush them so
-  # they don't interfere with Mihomo's TProxy setup.
-  systemd.services.docker.postStart = ''
+  # they don't interfere with Mihomo's TProxy setup (only needed in China).
+  systemd.services.docker.postStart = lib.mkIf inChina ''
     ${pkgs.iptables}/bin/iptables  -t raw -F || true
     ${pkgs.iptables}/bin/ip6tables -t raw -F || true
   '';
@@ -342,12 +345,7 @@ in
   users.users.celia = {
     isNormalUser = true;
     description = "Celia";
-    extraGroups = [
-      "networkmanager"
-      "wheel"
-      "libvirtd"
-      "docker"
-    ];
+    extraGroups = [ "networkmanager" "wheel" "libvirtd" "docker" ];
     packages = with pkgs; [
       # Communication
       telegram-desktop
@@ -403,14 +401,14 @@ in
     gnumake
 
     # Nix tooling
-    nil # Nix LSP
-    nixfmt # Nix formatter
+    nil          # Nix LSP
+    nixfmt       # Nix formatter
 
     # Development languages & runtimes
     go
     gcc
     nodejs
-    uv # Python package manager
+    uv           # Python package manager
 
     # Network / proxy tools
     dig
@@ -423,10 +421,11 @@ in
     # AI assistants
     goose
     goose-desktop
-    antigravity-ide-fhs
+    antigravity-fhs
 
     # AppImage support
     appimage-run
+    bubblewrap
 
     # GNOME desktop extras
     adwaita-icon-theme
@@ -478,8 +477,8 @@ in
   # Services
   # ===========================================================================
 
-  services.printing.enable = true; # CUPS
-  services.usbmuxd.enable = true; # iOS USB pairing
+  services.printing.enable = true;   # CUPS
+  services.usbmuxd.enable = true;    # iOS USB pairing
 
   # Ollama (local LLM inference) — disabled by default; switch to ollama-cuda
   # or ollama-rocm if your GPU needs a different backend.
