@@ -238,10 +238,13 @@ in
   };
 
   # 3. 启用 nftables 与防火墙放行
-  networking.firewall.enable = true;
-  networking.firewall.checkReversePath = "loose";
-  networking.firewall.allowedTCPPorts = [ 7893 ];
-  networking.firewall.allowedUDPPorts = [ 7893 ];
+  networking.firewall = {
+    enable = true;
+    checkReversePath = "loose";
+    trustedInterfaces = [ "lo" ];
+    allowedTCPPorts = [ 7893 ];
+    allowedUDPPorts = [ 7893 ];
+  };
   services.nscd.enable = false;
   system.nssModules = lib.mkForce [];
 
