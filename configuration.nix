@@ -225,7 +225,8 @@ in
     DynamicUser = lib.mkForce false;
     User = "mihomo";
     Group = "mihomo";
-    ReadWritePaths = [ "/var/lib/private/mihomo" ];
+    ReadWritePaths = [ "/var/lib/private/mihomo" ];AmbientCapabilities = [ "CAP_NET_ADMIN" "CAP_NET_BIND_SERVICE" "CAP_NET_RAW" ];
+    CapabilityBoundingSet = [ "CAP_NET_ADMIN" "CAP_NET_BIND_SERVICE" "CAP_NET_RAW" ];
   };
 
   # 2. 启用 Mihomo 与 Web UI
@@ -241,6 +242,7 @@ in
   networking.firewall.checkReversePath = "loose";
   networking.firewall.allowedTCPPorts = [ 7893 ];
   networking.firewall.allowedUDPPorts = [ 7893 ];
+  services.nscd.enable = false;
 
   # 4. 双栈 nftables 规则集（含 TPROXY 与 53 端口 DNS 劫持）
   networking.nftables.enable = true;
