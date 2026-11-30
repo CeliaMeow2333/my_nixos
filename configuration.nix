@@ -225,7 +225,7 @@ in
     DynamicUser = lib.mkForce false;
     User = "mihomo";
     Group = "mihomo";
-    StateDirectory = lib.mkForce "mihomo";
+    ReadWritePaths = [ "/var/lib/private/mihomo" ];
   };
 
   # 2. 启用 Mihomo 与 Web UI
@@ -334,6 +334,10 @@ in
 
   # 5. 将 nixpkgs 预置的地理数据库软链接到 Mihomo 状态目录
   systemd.tmpfiles.rules = [
+    "z /var/lib/private 0755 root root -"
+    "d /var/lib/private/mihomo 0755 998 998 -"
+    "L+ /var/lib/private/mihomo/GeoIP.dat - 998 998 - ${pkgs.v2ray-geoip}/share/v2ray/geoip.dat"
+    "L+ /var/lib/private/mihomo/GeoSite.dat - 998 998 - ${pkgs.v2ray-domain-list-community}/share/v2ray/dlc.dat"
     "d /var/lib/mihomo 0755 998 998 -"
     "L+ /var/lib/mihomo/geoip.dat - 998 998 - ${pkgs.v2ray-geoip}/share/v2ray/geoip.dat"
     "L+ /var/lib/mihomo/geosite.dat - 998 998 - ${pkgs.v2ray-domain-list-community}/share/v2ray/dlc.dat"
