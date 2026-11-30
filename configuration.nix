@@ -353,7 +353,7 @@ in
   programs.virt-manager.enable = true;
 
   # VirtualBox host (vboxdrv / vboxnetadp / vboxnetflt kernel modules).
-  virtualisation.virtualbox.host.enable = true;
+  virtualisation.virtualbox.host.enable = false;
   users.extraGroups.vboxusers.members = [ "celia" ];
 
   # ===========================================================================
