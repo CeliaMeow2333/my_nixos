@@ -1,0 +1,399 @@
+# Edit this configuration file to define what should be installed on
+# your system. Help is available in the configuration.nix(5) man page, on
+# https://search.nixos.org/options and in the NixOS manual (`nixos-help`).
+
+{ pkgs, lib, ... }:
+
+let
+  # `services.desktopManager.gnome` and `mate.enableWaylandSession` both set
+  # environment.sessionVariables.NIX_GSETTINGS_OVERRIDES_DIR at the same
+  # priority, so nixpkgs aborts evaluation with "conflicting definition
+  # values". Merge both override directories into a single schema dir instead:
+  # GDM then offers GNOME and MATE (Wayfire) sessions and neither desktop
+  # loses its default settings.
+  gsettingsOverrides = pkgs.runCommand "nixos-gsettings-overrides-merged" {
+    nativeBuildInputs = [ pkgs.glib.dev ];
+    preferLocalBuild = true;
+  } ''
+    schema_dir="$out/share/gsettings-schemas/nixos-gsettings-overrides/glib-2.0/schemas"
+    mkdir -p "$schema_dir"
+
+    for src in \
+      ${pkgs.gnome.nixos-gsettings-overrides}/share/gsettings-schemas/nixos-gsettings-overrides/glib-2.0/schemas \
+      ${pkgs.mate-gsettings-overrides}/share/gsettings-schemas/nixos-gsettings-overrides/glib-2.0/schemas
+    do
+      if [ -d "$src" ]; then
+        find "$src" -maxdepth 1 -type f \( -name '*.xml' -o -name '*.gschema.override' \) \
+          -exec cp -f {} "$schema_dir"/ \;
+      fi
+    done
+
+    ${pkgs.glib.dev}/bin/glib-compile-schemas --strict "$schema_dir"
+  '';
+
+  # Compiz is the window manager for the MATE X11 session (see the dconf default
+  # below). The `compiz` flake input is pinned against nixos-23.11 while this
+  # system runs nixpkgs-unstable, so three things have to be repaired here:
+  #   * glibmm was split up per ABI; Compiz asks pkg-config for `glibmm-2.4`,
+  #     which the `glibmm` alias no longer provides, hence `glibmm_2_4`.
+  #   * protobuf >= 22 (abseil-based) no longer compiles Compiz's generated
+  #     proto2 code, so pin the last 3.x release.
+  #   * GCC 15 turns `-Wincompatible-pointer-types` into an error, and the Gtk
+  #     decorator declares its destroy callbacks in K&R style (`f ()`); give
+  #     them their real `decor_frame_t *` signature.
+  compiz = (pkgs.compiz.override {
+    glibmm = pkgs.glibmm_2_4;
+    protobuf = pkgs.protobuf_21;
+  }).overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace gtk/window-decorator/gtk-window-decorator.h \
+        --replace-fail 'destroy_normal_frame ();' 'destroy_normal_frame (decor_frame_t *frame);' \
+        --replace-fail 'destroy_bare_frame ();' 'destroy_bare_frame (decor_frame_t *frame);' \
+        --replace-fail 'destroy_switcher_frame ();' 'destroy_switcher_frame (decor_frame_t *frame);'
+    '';
+  });
+
+  # WeMeet opens the camera correctly, but its native Wayland camera preview
+  # repeatedly fails in libxcast with EGL_NO_SURFACE when handed an X11 window.
+  # Nixpkgs already provides a wrapper that forces Qt/X11 (XWayland); use it as
+  # the default launcher while keeping the rest of the package unchanged.
+  wemeetXwayland = pkgs.symlinkJoin {
+    name = "wemeet-xwayland-default";
+    paths = [ pkgs.wemeet ];
+    postBuild = ''
+      rm "$out/bin/wemeet"
+      ln -s "${pkgs.wemeet}/bin/wemeet-xwayland" "$out/bin/wemeet"
+    '';
+  };
+
+  acpiraDesktop = pkgs.appimageTools.wrapType2 {
+    pname = "acpira";
+    version = "2.1.5";
+    src = pkgs.fetchurl {
+      url = "https://github.com/hotic/acpira/releases/download/v2.1.5/Acpira_2.1.5_amd64.AppImage";
+      hash = "sha256-kPLZWY1/ScqaZ7TXLj5HhFmN0xFc37rTcrFA6Ol7amw=";
+    };
+  };
+in
+{
+  nixpkgs.config.allowUnfree = true;
+  nix.settings.substituters = lib.mkForce [ # China Optimize
+    "https://mirrors.ustc.edu.cn/nix-channels/store"
+    "https://mirrors.nju.edu.cn/nix-channels/store"
+    "https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store"
+  ];
+  # sfd-nix advertises prebuilt sing-box desktop/daemon closures on Cachix (see
+  # its README). cache.nixos.org is appended as well because the mkForce'd
+  # China mirrors above lack newer packages (e.g. nodejs-26.7, electron-43.4)
+  # that sfd-nix pins, and building those from source is very slow.
+  nix.settings.extra-substituters = [
+    "https://sfd-nix.cachix.org"
+    "https://cache.nixos.org"
+  ];
+  nix.settings.extra-trusted-public-keys = [
+    "sfd-nix.cachix.org-1:SX5EpvFvgFZXgG94/0fX1L+lUWQ90dPq0Ieor7/rDig="
+  ];
+
+  # MATE's Wayland desktop file claims that the session registers itself with
+  # GDM, but mate-wayland.sh starts Wayfire without doing so. Register first
+  # only when GDM actually owns its bus name: LightDM and manual launches do not
+  # have this service, and must not fail before Wayfire gets a chance to start.
+  nixpkgs.overlays = [
+    (import ./overlays/mate-desktop-1.29.nix)
+    (final: prev: {
+      mate-wayland-session = prev.mate-wayland-session.overrideAttrs (old: {
+        postInstall = (old.postInstall or "") + ''
+          substituteInPlace $out/bin/mate-wayland.sh \
+            --replace-fail \
+              '#See if we have already configured the session or not' \
+              '# GDM needs the session to register before Wayfire starts, while
+          # LightDM and manual launches have no such D-Bus service.
+          gdm_owner=$(${final.glib}/bin/gdbus call --system \
+            --dest org.freedesktop.DBus \
+            --object-path /org/freedesktop/DBus \
+            --method org.freedesktop.DBus.NameHasOwner \
+            org.gnome.DisplayManager 2>/dev/null || true)
+          if [ "$gdm_owner" = "(true,)" ]; then
+            ${final.glib}/bin/gdbus call --system \
+              --dest org.gnome.DisplayManager \
+              --object-path /org/gnome/DisplayManager/Manager \
+              --method org.gnome.DisplayManager.Manager.RegisterSession \
+              >/dev/null || exit 1
+            ${final.glib}/bin/gdbus call --system \
+              --dest org.gnome.DisplayManager \
+              --object-path /org/gnome/DisplayManager/Manager \
+              --method org.gnome.DisplayManager.Manager.RegisterDisplay \
+              >/dev/null || exit 1
+          fi
+
+          #See if we have already configured the session or not'
+        '';
+      });
+    })
+  ];
+
+  imports =
+    [ # Include the results of the hardware scan.
+      ./hardware-configuration.nix
+    ];
+
+  # Use the systemd-boot EFI boot loader.
+  boot.loader.systemd-boot.enable = true;
+  boot.loader.efi.canTouchEfiVariables = true;
+  # The ESP is mounted at /efi, not /boot. Without this, nixos-rebuild switch
+  # fails with "efiSysMountPoint = '/boot' is not a mounted partition".
+  boot.loader.efi.efiSysMountPoint = "/efi";
+
+  # Use latest kernel.
+  boot.kernelPackages = pkgs.linuxPackages_latest;
+
+  networking.hostName = "nixos"; # Define your hostname.
+  # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
+
+  # Configure network proxy if necessary
+  # networking.proxy.default = "http://user:password@proxy:port/";
+  # networking.proxy.noProxy = "127.0.0.1,localhost,internal.domain";
+
+  # Enable networking
+  networking.networkmanager.enable = true;
+
+  # Set your time zone.
+  time.timeZone = "Asia/Hong_Kong";
+
+  # Select internationalisation properties.
+  i18n.defaultLocale = "en_US.UTF-8"; i18n.inputMethod = {
+    enable = true;
+    type = "fcitx5";
+    fcitx5.addons = with pkgs; [
+      qt6Packages.fcitx5-chinese-addons
+      fcitx5-mozc
+      fcitx5-rime
+      rime-ice
+      rime-data
+    ];
+  };
+
+  # Enable the X11 windowing system.
+  # You can disable this if you're only using the Wayland session.
+  services.xserver.enable = false;
+
+  # Enable the GNOME Desktop Environment.
+  services.displayManager.gdm.enable = true;
+  services.desktopManager.gnome.enable = true;
+
+  # Enable CUPS to print documents.
+  services.printing.enable = true;
+
+  # Enable sound with pipewire.
+  services.pulseaudio.enable = false;
+  security.rtkit.enable = true;
+  services.pipewire = {
+    enable = true;
+    alsa.enable = true;
+    alsa.support32Bit = true;
+    pulse.enable = true;
+    # If you want to use JACK applications, uncomment this
+    # jack.enable = true;
+  };
+
+  programs.throne = {
+    enable = true;
+    tunMode.enable = true;
+  };
+
+  services.ollama = {
+    enable = false;
+    package = pkgs.ollama-vulkan;
+  };
+
+  services.usbmuxd.enable = true;
+  programs.zsh.enable = true;
+  users.defaultUserShell = pkgs.zsh;
+
+  # Enable touchpad support (enabled default in most desktopManager).
+  # services.libinput.enable = true;
+  virtualisation.docker.enable = true;
+  # Define a user account. Don't forget to set a password with ‘passwd’.
+  users.users."celia" = {
+    isNormalUser = true;
+    description = "celia";
+    extraGroups = [ "networkmanager" "wheel" "libvirtd" "docker"];
+    packages = with pkgs; [
+      bun
+      cloudflared
+      foliate
+      mosh
+      hyfetch
+      docker
+      chromium
+      electrum
+      protonplus
+      aria2
+      viu
+      wemeetXwayland
+      telegram-desktop
+      discord
+      ghostty
+      resources
+      codex
+      qq
+      qbittorrent-enhanced
+      tor-browser
+      thunderbird
+      wechat
+      nexttrace
+      steam
+      typora
+    ];
+  };
+
+  # Enable GPU compute support.
+  hardware.amdgpu.opencl.enable = true;
+  # Steam's client and many games use 32-bit OpenGL/Vulkan.
+  hardware.graphics.enable32Bit = true;
+
+  programs.firefox = {
+    enable = true;
+  };
+
+  # To enable Waydroid.
+  virtualisation.waydroid.enable = true;
+  # Newer kernel versions may need
+  virtualisation.waydroid.package = pkgs.waydroid-nftables;
+
+  # Install VSCode.
+  programs.vscode = {
+    enable = true;
+    package = pkgs.vscodium;
+    extensions = with pkgs; [
+      vscode-extensions.jnoortheen.nix-ide
+      vscode-extensions.ms-vscode-remote.remote-ssh
+      vscode-extensions.ms-vscode-remote.remote-ssh-edit
+    ];
+  };
+
+  virtualisation.libvirtd.enable = true;
+  programs.virt-manager.enable = true;
+
+  # Enable Flakes support.
+  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+
+  # Enable VirtualBox host and kernel modules (vboxdrv, vboxnetadp, vboxnetflt)
+  virtualisation.virtualbox.host.enable = true;
+
+  # Add your user to the vboxusers group
+  users.extraGroups.vboxusers.members = [ "your-username" ];
+  
+  services.power-profiles-daemon.enable = false;
+  services.tlp.enable = true;
+  
+  programs.wayfire.enable = true;
+
+  # List packages installed in system profile.
+  # You can use https://search.nixos.org/ to find more packages (and options).
+  environment.systemPackages = with pkgs; [
+    gnumake
+    winboat
+    v2rayn
+    screen
+    antigravity-fhs
+    appimage-run
+    uv
+    gnupg
+    lsof
+    goose
+    goose-desktop
+    nil
+    bubblewrap
+    go
+    gcc
+    unzip
+    dig
+    nodejs
+    gnome-boxes
+    dnsmasq
+    nixfmt
+    android-tools
+    git
+    vim
+    wget
+    adwaita-icon-theme
+    gnome-browser-connector
+    gnome-tweaks
+    orchis-theme
+    idevicerestore
+    #(python313.withPackages (ps: [
+      # ps.torchWithVulkan
+    #]))
+    # ROCm 7.2.3 userland for the Qwen-Image GPU path (see
+    # ~/下载/qwen-image/venv-rocm/rocm-env.sh).  The PyTorch ROCm wheels link
+    # against these store paths, so pin them here or nix.gc will collect them.
+    #rocmPackages.clr
+    #rocmPackages.roctracer
+    #rocmPackages.miopen
+    #rocmPackages.rocblas
+    #rocmPackages.hipblas
+    #rocmPackages.hipblaslt
+    #rocmPackages.hipfft
+    #rocmPackages.hiprand
+    #rocmPackages.hipsparse
+    #rocmPackages.hipsparselt
+    #rocmPackages.hipsolver
+    #rocmPackages.rocsolver
+    #rocmPackages.rccl
+    #rocmPackages.rocm-smi
+  ];
+
+  nix.optimise.automatic = true;
+  nix.optimise.dates = [ "00:00" ];
+
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 3d";
+  };
+
+  # Some programs need SUID wrappers, can be configured further or are
+  # started in user sessions.
+  # programs.mtr.enable = true;
+  # programs.gnupg.agent = {
+  #   enable = true;
+  #   enableSSHSupport = true;
+  # };
+
+  # List services that you want to enable:
+
+  # Enable the OpenSSH daemon.
+  # services.openssh.enable = true;
+
+  # Open ports in the firewall.
+  # networking.firewall.allowedTCPPorts = [ ... ];
+  # networking.firewall.allowedUDPPorts = [ ... ];
+  # Or disable the firewall altogether.
+  # networking.firewall.enable = false;
+
+  # Copy the NixOS configuration file and link it from the resulting system
+  # (/run/current-system/configuration.nix). This is useful in case you
+  # accidentally delete configuration.nix.
+  # system.copySystemConfiguration = true;
+
+  # This option defines the first version of NixOS you have installed on this particular machine,
+  # and is used to maintain compatibility with application data (e.g. databases) created on older NixOS versions.
+  #
+  # Most users should NEVER change this value after the initial install, for any reason,
+  # even if you've upgraded your system to a new NixOS release.
+  #
+  # This value does NOT affect the Nixpkgs version your packages and OS are pulled from,
+  # so changing it will NOT upgrade your system - see https://nixos.org/manual/nixos/stable/#sec-upgrading for how
+  # to actually do that.
+  #
+  # This value being lower than the current NixOS release does NOT mean your system is
+  # out of date, out of support, or vulnerable.
+  #
+  # Do NOT change this value unless you have manually inspected all the changes it would make to your configuration,
+  # and migrated your data accordingly.
+  #
+  # For more information, see `man configuration.nix` or https://nixos.org/manual/nixos/stable/options#opt-system.stateVersion .
+  system.stateVersion = "26.05"; # Did you read the comment?
+
+}

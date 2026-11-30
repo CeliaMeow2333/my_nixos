@@ -1,0 +1,90 @@
+Using saved setting for 'extra-substituters = https://sfd-nix.cachix.org https://cache.nixos.org' from ~/.local/share/nix/trusted-settings.json.
+Using saved setting for 'extra-trusted-public-keys = sfd-nix.cachix.org-1:SX5EpvFvgFZXgG94/0fX1L+lUWQ90dPq0Ieor7/rDig=' from ~/.local/share/nix/trusted-settings.json.
+building the system configuration...
+Using saved setting for 'extra-substituters = https://sfd-nix.cachix.org https://cache.nixos.org' from ~/.local/share/nix/trusted-settings.json.
+Using saved setting for 'extra-trusted-public-keys = sfd-nix.cachix.org-1:SX5EpvFvgFZXgG94/0fX1L+lUWQ90dPq0Ieor7/rDig=' from ~/.local/share/nix/trusted-settings.json.
+these 20 derivations will be built:
+  /nix/store/7h26dffxgwr5984mk0xibia76q2hla1z-mozc-server-3.35.6354.drv
+  /nix/store/d3rgwjrl19pbff8vx6irp5j6kqq11csd-fcitx5-mozc-3.35.6354.drv
+  /nix/store/378qnmqwry9k8178kn8imqkqrs0mqw8i-fcitx5-with-addons-5.1.23.drv
+  /nix/store/4y022xp6ybmij169wh9njcjkfrcz4rmr-gtk3-immodule.cache.drv
+  /nix/store/yizgm2swl27j6rasdk9pdwkdypvrcpq2-system-path.drv
+  /nix/store/2bigfh1nd07sybw9vxydsnnf8cp7wnid-dbus-1.drv
+  /nix/store/lifp7x7p5wr4qq9mshprpirkfn6b72p1-X-Restart-Triggers-dbus-broker.drv
+  /nix/store/0gh9pqcgxia2whvqlijq8qhsdmpf3j07-unit-dbus-broker.service.drv
+  /nix/store/kywzmy50fd4yi6h6159g1z054dz9fw2z-unit-dbus-broker.service.drv
+  /nix/store/385cnh2xfjywfxz71kpdqn119w22ga3d-user-units.drv
+  /nix/store/kp3myvfy8dfqb5nka772cp24b8i6xjda-set-environment.drv
+  /nix/store/76fq20nk3wkd1r781lsn23bcrjf1mf1j-etc-profile.drv
+  /nix/store/syc5k7j68cir0rv6fd717mb36bk4cxz1-X-Restart-Triggers-polkit.drv
+  /nix/store/gia02jfiyr60cbilllzh2saf80f2c8hc-unit-polkit.service.drv
+  /nix/store/pl2pjvax4pllqqd882md9zld3slndhyl-unit-accounts-daemon.service.drv
+  /nix/store/arbwffjq08xqkpd9psj1bphb1g3nd9va-system-units.drv
+  /nix/store/jqp27dga83bi1p4hsqnscwbyb3g4a07z-etc-pam-environment.drv
+  /nix/store/n370kwm5f07mf8b51fvyls8vasv9q1p2-etc.drv
+  /nix/store/psyzrfxj4rb97hzws008sxwsg8rakjv4-activate.drv
+  /nix/store/jfxx076xaw71xg7r3xhbh9wz9nh8snyy-nixos-system-nixos-26.11.20261023.3ec6363.drv
+these 6 paths will be fetched (543.8 MiB download, 2.0 GiB unpacked):
+  /nix/store/9q877hzy5m83h4qdb0w9h6xy5a652x56-hipblas-7.2.4
+  /nix/store/bxafgavav4bhsys0syqm8gkp4pfb0405-hipsolver-7.2.4
+  /nix/store/25pk45r34k9v58i7sjivxy49gg1ir7qm-hipsparse-7.2.4
+  /nix/store/vc1qv4x98bmpplagg3vwkd8hp4fyr0cs-miopen-7.2.4
+  /nix/store/smnzwis0v8y18niafr972xxp2d1fkci5-rocsolver-7.2.4
+  /nix/store/4sycz2rflh780hgbybfz92gf9qxamhyv-rocsparse-7.2.4
+copying path '/nix/store/vc1qv4x98bmpplagg3vwkd8hp4fyr0cs-miopen-7.2.4' from 'https://mirrors.ustc.edu.cn/nix-channels/store'...
+copying path '/nix/store/smnzwis0v8y18niafr972xxp2d1fkci5-rocsolver-7.2.4' from 'https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store'...
+copying path '/nix/store/4sycz2rflh780hgbybfz92gf9qxamhyv-rocsparse-7.2.4' from 'https://mirrors.tuna.tsinghua.edu.cn/nix-channels/store'...
+building '/nix/store/7h26dffxgwr5984mk0xibia76q2hla1z-mozc-server-3.35.6354.drv'...
+error: Cannot build '/nix/store/7h26dffxgwr5984mk0xibia76q2hla1z-mozc-server-3.35.6354.drv'.
+       Reason: builder failed with exit code 1.
+       Output paths:
+         /nix/store/wibscgca34pg76z2zkqfly00wnc81i28-mozc-server-3.35.6354
+       Last 25 log lines:
+       > vendor_dir/rules_cc+/cc/private/toolchain/validate_static_library.sh.tpl: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/rules_cc+/cc/private/toolchain/grep-includes.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/rules_cc+/cc/private/toolchain/link_dynamic_library.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/rules_cc+/cc/private/toolchain/generate_system_module_map.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/rules_cc+/.github/workflows/release_prep.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/rules_cc+/examples/custom_toolchain/sample_compiler: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/rules_cc+/examples/custom_toolchain/sample_linker: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/aspect_bazel_lib+/shlib/tests/lib_tests/assertions_tests/assert_match_test.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/aspect_bazel_lib+/shlib/tests/lib_tests/assertions_tests/assert_no_match_test.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/aspect_bazel_lib+/shlib/tests/lib_tests/assertions_tests/assert_equal_test.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/aspect_bazel_lib+/.github/workflows/release_prep.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/aspect_bazel_lib+/e2e/write_source_files_subdir.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/aspect_bazel_lib+/e2e/write_source_files.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/aspect_bazel_lib+/e2e/run_jq_symlinked_bin.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/aspect_bazel_lib+/e2e/write_source_files_symlinks.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/aspect_bazel_lib+/e2e/write_source_files_root.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/aspect_bazel_lib+/e2e/run_yq_symlinked_bin.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/aspect_bazel_lib+/tools/coreutils_mirror_release.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/aspect_bazel_lib+/tools/release/create_versions.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/aspect_bazel_lib+/tools/release/copy_release_artifacts.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/aspect_bazel_lib+/tools/release/delivery.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/aspect_bazel_lib+/tools/yq_mirror_release.sh: interpreter directive changed from "#!/usr/bin/env bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/abseil-py+/smoke_tests/smoke_test.sh: interpreter directive changed from "#!/bin/bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > vendor_dir/abseil-py+/ci/run_tests.sh: interpreter directive changed from "#!/bin/bash" to "/nix/store/nnm9gdr70ihc6zc9298mzz8jpcgaciql-bash-5.3p20/bin/bash"
+       > substitute(): ERROR: file 'src/gui/dictionary_tool/dictionary_tool.ui' does not exist
+       For full logs, run:
+         nix log /nix/store/7h26dffxgwr5984mk0xibia76q2hla1z-mozc-server-3.35.6354.drv
+error: Cannot build '/nix/store/d3rgwjrl19pbff8vx6irp5j6kqq11csd-fcitx5-mozc-3.35.6354.drv'.
+       Reason: 1 dependency failed.
+       Output paths:
+         /nix/store/g2jmyihmgqywwyp7kwkaiylslrq96sdp-fcitx5-mozc-3.35.6354
+error: Cannot build '/nix/store/378qnmqwry9k8178kn8imqkqrs0mqw8i-fcitx5-with-addons-5.1.23.drv'.
+       Reason: 1 dependency failed.
+       Output paths:
+         /nix/store/8qyz5npgvs6v0fsv0fihks11ml3fmpqz-fcitx5-with-addons-5.1.23
+error: Cannot build '/nix/store/kp3myvfy8dfqb5nka772cp24b8i6xjda-set-environment.drv'.
+       Reason: 1 dependency failed.
+       Output paths:
+         /nix/store/f0vqhqj6yyc6i54m1rqm54spl49lch0n-set-environment
+error: Cannot build '/nix/store/yizgm2swl27j6rasdk9pdwkdypvrcpq2-system-path.drv'.
+       Reason: 1 dependency failed.
+       Output paths:
+         /nix/store/43a8ld7xc3750npa3xs74zbfjkkwpw9r-system-path
+error: Cannot build '/nix/store/jfxx076xaw71xg7r3xhbh9wz9nh8snyy-nixos-system-nixos-26.11.20261023.3ec6363.drv'.
+       Reason: 1 dependency failed.
+       Output paths:
+         /nix/store/n9gigicir26bfl07mak872h4yxlp3wgi-nixos-system-nixos-26.11.20261023.3ec6363
+Command 'nix --extra-experimental-features 'nix-command flakes' build --print-out-paths '/etc/nixos#nixosConfigurations."nixos".config.system.build.toplevel' --no-link --show-trace' returned non-zero exit status 1.
