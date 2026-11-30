@@ -240,15 +240,23 @@ in
   # 3. 启用 nftables 与防火墙放行
 
   boot.kernel.sysctl = {
-    "net.ipv4.conf.all.rp_filter" = 0;
-    "net.ipv4.conf.default.rp_filter" = 0;
     "net.ipv4.ip_forward" = 1;
     "net.ipv6.conf.all.forwarding" = 1;
+    # 允许本地回环处理非 127.0.0.0/8 地址（解决源 IP 为 192.168.1.4 与 FakeIP 198.18.x.x 交互时的丢包）
+    "net.ipv4.conf.all.route_localnet" = 1;
+    "net.ipv4.conf.default.route_localnet" = 1;
+    # 彻底关闭反向路径过滤
+    "net.ipv4.conf.all.rp_filter" = 0;
+    "net.ipv4.conf.default.rp_filter" = 0;
   };
+
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="net", RUN+="${pkgs.procps}/bin/sysctl -w net.ipv4.conf.%k.rp_filter=0 net.ipv4.conf.%k.route_localnet=1"
+  '';
   networking.firewall = {
     enable = true;
     checkReversePath = "loose";
-    trustedInterfaces = [ "lo" "docker0" ];
+    trustedInterfaces = [ "lo" "docker0" "waydroid0" ];
     allowedTCPPorts = [ 7893 ];
     allowedUDPPorts = [ 7893 ];
   };
@@ -302,6 +310,8 @@ in
 
       chain prerouting {
         type filter hook prerouting priority mangle; policy accept;
+        # 已匹配本机透明套接字的数据包直接放行（防止回包二次匹配）
+        socket transparent 1 meta mark set 1 accept
         ip daddr @local_ipv4 return
         ip6 daddr @local_ipv6 return
 
@@ -360,6 +370,14 @@ in
     # 同时软链接一个 Country.mmdb 兜底
     "L+ /var/lib/mihomo/Country.mmdb - 998 998 - ${pkgs.dbip-country-lite}/share/dbip/dbip-country-lite.mmdb"
   ];
+
+  # 6. 清除 Docker 与 Waydroid 冲突
+  system.activationScripts.cleanIptablesConflict = ''
+    ${pkgs.iptables}/bin/iptables -t raw -F 2>/dev/null || true
+    ${pkgs.iptables}/bin/ip6tables -t raw -F 2>/dev/null || true
+    ${pkgs.iptables}/bin/iptables -t mangle -F 2>/dev/null || true
+    ${pkgs.iptables}/bin/ip6tables -t mangle -F 2>/dev/null || true
+  '';
 
 
   # Mihomo with Tproxy end
