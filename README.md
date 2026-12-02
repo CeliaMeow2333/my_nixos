@@ -134,6 +134,7 @@ Fcitx5 with:
 | `nixpkgs` | `github:NixOS/nixpkgs/nixos-unstable` | Main package set |
 | `sfd-nix` | `git+https://forge.asnk.io/sugar/sfd-nix` | sing-box desktop/daemon + prebuilt Cachix cache |
 | `nixflake-checker` | `github:CeliaMeow2333/nixflake-update-checker` | Notifies when flake inputs have updates |
+| `freegoxing-nur` | `github:freegoxing/nur-packages` | Personal NUR repo providing `lceda-pro` (EasyEDA Pro) |
 
 ---
 

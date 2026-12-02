@@ -35,6 +35,12 @@
     # nixflake-checker: a small module that pops a notification whenever
     # flake inputs have updates available.
     nixflake-checker.url = "github:CeliaMeow2333/nixflake-update-checker";
+
+    # freegoxing-nur: personal NUR repository providing lceda-pro (EasyEDA Pro).
+    freegoxing-nur = {
+      url = "github:freegoxing/nur-packages";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   # ---------------------------------------------------------------------------

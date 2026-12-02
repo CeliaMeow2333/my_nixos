@@ -1,5 +1,65 @@
 {
   "nodes": {
+    "flake-compat": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1767039857,
+        "narHash": "sha256-vNpUSpF5Nuw8xvDLj2KCwwksIbjua2LZCqhV1LNRDns=",
+        "owner": "NixOS",
+        "repo": "flake-compat",
+        "rev": "5edf11c44bc78a0d334f6334cdaf7d60d732daab",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "flake-compat",
+        "type": "github"
+      }
+    },
+    "freegoxing-nur": {
+      "inputs": {
+        "git-hooks": "git-hooks",
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "treefmt-nix": "treefmt-nix"
+      },
+      "locked": {
+        "lastModified": 1796042215,
+        "narHash": "sha256-V723FGldVO8ddembA8yMLGEtbROJpIqvo9ZDORC3QZU=",
+        "owner": "freegoxing",
+        "repo": "nur-packages",
+        "rev": "9a7fe538dc6be0806b98d005c50a6b30126eeaaf",
+        "type": "github"
+      },
+      "original": {
+        "owner": "freegoxing",
+        "repo": "nur-packages",
+        "type": "github"
+      }
+    },
+    "git-hooks": {
+      "inputs": {
+        "flake-compat": "flake-compat",
+        "nixpkgs": [
+          "freegoxing-nur",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795742716,
+        "narHash": "sha256-ddfB/7u6gJk6VjxNOZit/MZssPhnFzC8BI5lfp6TuIk=",
+        "owner": "cachix",
+        "repo": "git-hooks.nix",
+        "rev": "26f3f17f0d64137a569aa30ad953a59ab6662be2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "cachix",
+        "repo": "git-hooks.nix",
+        "type": "github"
+      }
+    },
     "nixflake-checker": {
       "inputs": {
         "nixpkgs": "nixpkgs"
@@ -84,6 +144,7 @@
     },
     "root": {
       "inputs": {
+        "freegoxing-nur": "freegoxing-nur",
         "nixflake-checker": "nixflake-checker",
         "nixpkgs": "nixpkgs_2",
         "sfd-nix": "sfd-nix"
@@ -106,6 +167,27 @@
       "original": {
         "type": "git",
         "url": "https://forge.asnk.io/sugar/sfd-nix"
+      }
+    },
+    "treefmt-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "freegoxing-nur",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795894162,
+        "narHash": "sha256-gd/ELBtxxNGVD6f4pGBsQw3E/Yd6u0qfbZHT2E7NGvQ=",
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "rev": "36bb2486e0426bb2b4bee60f62378aa45f8a74e2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "treefmt-nix",
+        "type": "github"
       }
     }
   },

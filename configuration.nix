@@ -1,7 +1,12 @@
 # NixOS system configuration
 # Docs: https://search.nixos.org/options  |  man configuration.nix(5)
 
-{ pkgs, lib, ... }:
+{
+  pkgs,
+  lib,
+  inputs,
+  ...
+}:
 
 let
   # ── Location flag ────────────────────────────────────────────────────────────
@@ -15,6 +20,9 @@ let
   inChina = true;
 
   # ── Package tweaks ───────────────────────────────────────────────────────────
+
+  # Evaluate freegoxing/nur-packages against our pkgs (respects allowUnfree).
+  freegoxingNur = import inputs.freegoxing-nur { inherit pkgs; };
 
   # WeMeet's native Wayland camera preview fails with EGL_NO_SURFACE on X11
   # windows.  Force it through XWayland by making the XWayland wrapper the
@@ -394,6 +402,9 @@ in
       codex
       ghostty
       typora
+
+      # Electronics / EDA
+      freegoxingNur.lceda-pro
 
       # Media & files
       foliate
