@@ -112,11 +112,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1795911899,
-        "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
         "type": "github"
       },
       "original": {
@@ -156,11 +156,11 @@
         "nixpkgs-cronet": "nixpkgs-cronet"
       },
       "locked": {
-        "lastModified": 1795970547,
-        "narHash": "sha256-NpbYpguYAAJkijIwg06w+MHuU4F5ql2f5j5vjWFEMn4=",
+        "lastModified": 1796061234,
+        "narHash": "sha256-5NyN8k/3LLzanoGKo7JrtgtvWO1IHIVH9RnC0nazoT8=",
         "ref": "refs/heads/main",
-        "rev": "1d293387818d96629ba14643cbc419265a8f6262",
-        "revCount": 38,
+        "rev": "046eaaa5efb242d11479fe86ed8e7f5eae264fc8",
+        "revCount": 39,
         "type": "git",
         "url": "https://forge.asnk.io/sugar/sfd-nix"
       },
