@@ -426,6 +426,8 @@ in
   # System packages (available to all users)
   # ===========================================================================
 
+  services.flatpak.enable = true;
+
   environment.systemPackages = with pkgs; [
     # Editors & shell tools
     vim
@@ -470,9 +472,11 @@ in
     gnome-tweaks
     gnome-boxes
     orchis-theme
+    gnome-software
 
     # Security
     gnupg
+    gpg-tui
 
     # Commented out: PyTorch with Vulkan backend
     #(python313.withPackages (ps: [ ps.torchWithVulkan ]))
