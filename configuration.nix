@@ -416,6 +416,8 @@ in
       resources
       protonplus
       electrum
+      pandoc
+      libreoffice
 
       # Gaming
       steam
@@ -448,6 +450,7 @@ in
     gcc
     nodejs
     uv # Python package manager
+    python3
 
     # Network / proxy tools
     dig
@@ -475,7 +478,6 @@ in
     gnome-software
 
     # Security
-    gnupg
     gpg-tui
 
     # Commented out: PyTorch with Vulkan backend
@@ -501,6 +503,15 @@ in
   # ===========================================================================
   # Programs
   # ===========================================================================
+
+  programs.gnupg.agent = {
+    enable = true;
+    pinentryPackage = pkgs.pinentry-curses; # or pkgs.pinentry-qt / pkgs.pinentry-gnome3
+    # enableSSHSupport = true; # optional: use gpg-agent for SSH keys
+  };
+
+  # Optional: for smartcards / YubiKeys
+  services.pcscd.enable = true;
 
   programs.firefox.enable = true;
 
