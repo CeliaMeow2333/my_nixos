@@ -403,9 +403,6 @@ in
       ghostty
       typora
 
-      # Electronics / EDA
-      freegoxingNur.lceda-pro
-
       # Media & files
       foliate
       qbittorrent-enhanced
