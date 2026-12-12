@@ -193,8 +193,7 @@ in
   # Power management
   # ===========================================================================
 
-  services.power-profiles-daemon.enable = false;
-  services.tlp.enable = true;
+  services.power-profiles-daemon.enable = true;
 
   # ===========================================================================
   # Transparent proxy — Mihomo TProxy + nftables   [inChina only]
