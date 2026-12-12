@@ -1,0 +1,267 @@
+diff --git a/src/oosoom/fetcher.py b/src/oosoom/fetcher.py
+index acf6e15..83579ba 100644
+--- a/src/oosoom/fetcher.py
++++ b/src/oosoom/fetcher.py
+@@ -1,9 +1,13 @@
+ """Persistent HTTP thumbnail fetcher and pre-slop upload date checks."""
+ 
++import json
+ import re
+ import ssl
++import threading
+ import urllib.error
++import urllib.parse
+ import urllib.request
++from datetime import datetime, timezone
+ from email.utils import parsedate_to_datetime
+ 
+ import certifi
+@@ -13,11 +17,45 @@ from .config import SETTINGS, Settings
+ _UPLOAD_YEAR_RE = re.compile(
+     rb'(?:"(?:publishDate|uploadDate)"\s*:\s*"|itemprop="(?:uploadDate|datePublished)"\s+content=")(\d{4})-\d{2}-\d{2}'
+ )
++_BILI_BVID_RE = re.compile(r"^(BV[0-9A-Za-z]{10}|av\d+)$", re.IGNORECASE)
++_BILI_ALLOWED_HOST_SUFFIXES = (".hdslb.com", ".biliimg.com")
++_BILI_HEADERS = {
++    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
++    "Referer": "https://www.bilibili.com/",
++}
++
++
++def parse_bilibili_id(video_id: str) -> str | None:
++    raw = video_id[5:] if video_id.startswith("bili:") else video_id
++    if _BILI_BVID_RE.match(raw):
++        return raw if raw.startswith("BV") else raw.lower()
++    return None
++
++
++def normalize_bilibili_thumb_urls(url: str | None) -> list[str]:
++    """Validate a Bilibili CDN thumbnail URL and return [original_fullres, fallback]."""
++    if not url:
++        return []
++    u = url.strip()
++    if u.startswith("//"):
++        u = "https:" + u
++    elif u.startswith("http://"):
++        u = "https://" + u[len("http://") :]
++    parsed = urllib.parse.urlparse(u)
++    host = (parsed.hostname or "").lower()
++    if parsed.scheme != "https" or not any(
++        host.endswith(s) for s in _BILI_ALLOWED_HOST_SUFFIXES
++    ):
++        return []
++    clean = u.split("@", 1)[0]
++    return [clean, u] if clean != u else [u]
+ 
+ 
+ class ThumbnailFetcher:
+     def __init__(self, settings: Settings = SETTINGS):
+         self.settings = settings
++        self._bili_info_lock = threading.Lock()
++        self._bili_info_cache: dict[str, dict] = {}
+         self._ssl_ctx = ssl.create_default_context(cafile=certifi.where())
+         try:
+             import urllib3
+@@ -44,9 +82,14 @@ class ThumbnailFetcher:
+             ]
+         return [("maxres", f"https://i.ytimg.com/vi/{video_id}/maxresdefault.jpg")]
+ 
+-    def fetch_url(self, url: str) -> tuple[bytes | None, str | None]:
++    def fetch_url(
++        self, url: str, headers: dict[str, str] | None = None
++    ) -> tuple[bytes | None, str | None]:
+         if self._pool is not None:
+-            resp = self._pool.request("GET", url, timeout=5.0)
++            if headers:
++                resp = self._pool.request("GET", url, headers=headers, timeout=5.0)
++            else:
++                resp = self._pool.request("GET", url, timeout=5.0)
+             if resp.status == 404:
+                 return None, None
+             if resp.status >= 400:
+@@ -55,7 +98,9 @@ class ThumbnailFetcher:
+                 )
+             return resp.data, resp.headers.get("Last-Modified")
+ 
+-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
++        req = urllib.request.Request(
++            url, headers=headers or {"User-Agent": "Mozilla/5.0"}
++        )
+         try:
+             with urllib.request.urlopen(req, timeout=5, context=self._ssl_ctx) as resp:
+                 return resp.read(), resp.headers.get("Last-Modified")
+@@ -64,9 +109,63 @@ class ThumbnailFetcher:
+                 return None, None
+             raise
+ 
++    def fetch_bilibili_info(self, bili_id: str) -> dict | None:
++        with self._bili_info_lock:
++            cached = self._bili_info_cache.get(bili_id)
++        if cached is not None:
++            return cached
++
++        if bili_id.startswith("av"):
++            query = f"aid={bili_id[2:]}"
++        else:
++            query = f"bvid={urllib.parse.quote(bili_id)}"
++        url = f"https://api.bilibili.com/x/web-interface/view?{query}"
++        try:
++            raw, _ = self.fetch_url(url, headers=_BILI_HEADERS)
++            if not raw:
++                return None
++            payload = json.loads(raw.decode("utf-8"))
++            if payload.get("code") != 0 or not isinstance(payload.get("data"), dict):
++                return None
++            data = payload["data"]
++            pubdate = data.get("pubdate")
++            year = (
++                datetime.fromtimestamp(int(pubdate), tz=timezone.utc).year
++                if pubdate
++                else None
++            )
++            info = {
++                "pic": data.get("pic"),
++                "year": year,
++                "pubdate": pubdate,
++            }
++            with self._bili_info_lock:
++                if len(self._bili_info_cache) > 512:
++                    self._bili_info_cache.clear()
++                self._bili_info_cache[bili_id] = info
++            return info
++        except Exception:
++            return None
++
+     def fetch_thumbnail(
+-        self, video_id: str, is_short: bool
++        self, video_id: str, is_short: bool, thumbnail_url: str | None = None
+     ) -> tuple[str | None, bytes | None, str | None]:
++        bili_id = parse_bilibili_id(video_id)
++        if bili_id is not None:
++            candidates = normalize_bilibili_thumb_urls(thumbnail_url)
++            if not candidates:
++                info = self.fetch_bilibili_info(bili_id)
++                if info and info.get("pic"):
++                    candidates = normalize_bilibili_thumb_urls(info["pic"])
++            for url in candidates:
++                try:
++                    raw, last_modified = self.fetch_url(url, headers=_BILI_HEADERS)
++                except Exception:
++                    continue
++                if raw is not None:
++                    return "maxres", raw, last_modified
++            return None, None, None
++
+         for tier, url in self.candidate_urls(video_id, is_short):
+             raw, last_modified = self.fetch_url(url)
+             if raw is not None:
+@@ -87,6 +186,10 @@ class ThumbnailFetcher:
+         Only called when the client could not determine age and Last-Modified >= pre_slop_year."""
+         if not self.settings.check_upload_date or self.settings.pre_slop_year <= 0:
+             return None
++        bili_id = parse_bilibili_id(video_id)
++        if bili_id is not None:
++            info = self.fetch_bilibili_info(bili_id)
++            return info.get("year") if info else None
+         url = f"https://www.youtube.com/watch?v={video_id}"
+         headers = {
+             "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+diff --git a/src/oosoom/models.py b/src/oosoom/models.py
+index f11570b..c02d9ea 100644
+--- a/src/oosoom/models.py
++++ b/src/oosoom/models.py
+@@ -294,7 +294,14 @@ class ModelEnsemble:
+     def run_raiw(
+         self, img: Image.Image, raw: bytes, was_cropped: bool
+     ) -> tuple[float, str | None]:
+-        suffix = ".png" if was_cropped else ".jpg"
++        if was_cropped:
++            suffix = ".png"
++        elif raw.startswith(b"\x89PNG\r\n\x1a\n"):
++            suffix = ".png"
++        elif raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
++            suffix = ".webp"
++        else:
++            suffix = ".jpg"
+         with tempfile.NamedTemporaryFile(
+             suffix=suffix, dir=self.settings.tmp_dir, delete=False
+         ) as tmp:
+diff --git a/src/oosoom/server.py b/src/oosoom/server.py
+index dcbeaa8..6b7a603 100644
+--- a/src/oosoom/server.py
++++ b/src/oosoom/server.py
+@@ -54,6 +54,7 @@ def make_handler(service: SlopDetectorService) -> type[BaseHTTPRequestHandler]:
+                             high_scrutiny=bool(data.get("high_scrutiny", False)),
+                             force=bool(data.get("force", False)),
+                             age_days=age_days,
++                            thumbnail_url=data.get("thumbnail_url"),
+                         ),
+                     )
+ 
+@@ -73,6 +74,7 @@ def make_handler(service: SlopDetectorService) -> type[BaseHTTPRequestHandler]:
+                         channel_name=data.get("channel_name"),
+                         is_short=bool(data.get("is_short", False)),
+                         high_scrutiny=bool(data.get("high_scrutiny", False)),
++                        thumbnail_url=data.get("thumbnail_url"),
+                     )
+                     return self._send_json(200, res)
+ 
+diff --git a/src/oosoom/service.py b/src/oosoom/service.py
+index 184651d..5e2dddf 100644
+--- a/src/oosoom/service.py
++++ b/src/oosoom/service.py
+@@ -96,6 +96,7 @@ class SlopDetectorService:
+         high_scrutiny: bool = False,
+         force: bool = False,
+         age_days: float | None = None,
++        thumbnail_url: str | None = None,
+     ) -> dict:
+         cid = normalize_channel_id(channel_id)
+ 
+@@ -153,7 +154,9 @@ class SlopDetectorService:
+                 return cached
+ 
+         try:
+-            tier, raw, last_modified = self.fetcher.fetch_thumbnail(video_id, is_short)
++            tier, raw, last_modified = self.fetcher.fetch_thumbnail(
++                video_id, is_short, thumbnail_url=thumbnail_url
++            )
+ 
+             if raw is None or tier is None:
+                 _, channel_stats = self.db.save_classification(
+@@ -293,6 +296,7 @@ class SlopDetectorService:
+         channel_name: str | None = None,
+         is_short: bool = False,
+         high_scrutiny: bool = False,
++        thumbnail_url: str | None = None,
+     ) -> dict:
+         cid = normalize_channel_id(channel_id)
+         cached, total_fb = self.db.save_video_feedback(
+@@ -309,7 +313,7 @@ class SlopDetectorService:
+         if label in ("SLOP", "NOT_SLOP"):
+             threading.Thread(
+                 target=self._backfill_feedback_training_data,
+-                args=(video_id, cid, channel_name, is_short, high_scrutiny),
++                args=(video_id, cid, channel_name, is_short, high_scrutiny, thumbnail_url),
+                 daemon=True,
+             ).start()
+         return cached
+@@ -321,6 +325,7 @@ class SlopDetectorService:
+         channel_name: str | None,
+         is_short: bool,
+         high_scrutiny: bool,
++        thumbnail_url: str | None = None,
+     ) -> None:
+         try:
+             cls_row, fb_row = self.db.get_backfill_status(video_id)
+@@ -338,7 +343,9 @@ class SlopDetectorService:
+             if not need_scores and not need_thumb:
+                 return
+ 
+-            tier, raw, _ = self.fetcher.fetch_thumbnail(video_id, is_short)
++            tier, raw, _ = self.fetcher.fetch_thumbnail(
++                video_id, is_short, thumbnail_url=thumbnail_url
++            )
+             if raw is None or tier is None:
+                 return
+ 

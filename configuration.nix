@@ -540,8 +540,8 @@ in
   services.printing.enable = true; # CUPS
   services.usbmuxd.enable = true; # iOS USB pairing
 
-  # oos-oom (YouTube AI slop thumbnail detector microservice + userscript)
-  # Userscript installed at /etc/oosoom/oosoom.user.js for Tampermonkey.
+  # oos-oom (YouTube + Bilibili AI slop thumbnail detector microservice + userscripts)
+  # Userscripts installed at /etc/oosoom/oosoom.user.js and /etc/oosoom/oosoom-bilibili.user.js
   services.oosoom.enable = true;
 
   # Ollama (local LLM inference) — disabled by default; switch to ollama-cuda

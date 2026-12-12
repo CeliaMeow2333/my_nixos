@@ -55,6 +55,7 @@ let
 
     patches = [
       ./patches/oosoom-ort-provider.patch
+      ./patches/oosoom-bilibili.patch
     ];
 
     build-system = with pyPkgs; [
@@ -74,6 +75,7 @@ let
 
     postInstall = ''
       install -Dm644 oosoom.user.js "$out/share/oosoom/oosoom.user.js"
+      install -Dm644 ${./oosoom-bilibili.user.js} "$out/share/oosoom/oosoom-bilibili.user.js"
     '';
 
     doCheck = false;
@@ -142,8 +144,10 @@ in
     # Expose `oosoom` and `oosoom-train` CLIs.
     environment.systemPackages = [ cfg.package ];
 
-    # Keep the Tampermonkey userscript at a stable path for easy installation.
+    # Keep the Tampermonkey userscripts at stable paths for easy installation.
     environment.etc."oosoom/oosoom.user.js".source = "${cfg.package}/share/oosoom/oosoom.user.js";
+    environment.etc."oosoom/oosoom-bilibili.user.js".source =
+      "${cfg.package}/share/oosoom/oosoom-bilibili.user.js";
 
     # Run as a per-user systemd service so cache.db / meta_nn.pt live in ~/.cache/oosoom
     # and match `oosoom-train` without permission issues.
