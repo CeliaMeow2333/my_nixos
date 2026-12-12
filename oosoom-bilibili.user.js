@@ -700,9 +700,9 @@
       const meta = info ? extractCardMetadata(card) : null;
       const cachedResult = info
         ? resultCache.get(`${info.videoId}:${meta?.highScrutiny ? 1 : 0}`) ||
-          resultCache.get(`${info.videoId}:0`) ||
-          resultCache.get(`${info.videoId}:1`) ||
-          null
+        resultCache.get(`${info.videoId}:0`) ||
+        resultCache.get(`${info.videoId}:1`) ||
+        null
         : null;
 
       applyVerdictUI(card, cachedResult, ch);
