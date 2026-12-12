@@ -39,6 +39,7 @@ in
 {
   imports = [
     ./hardware-configuration.nix
+    ./oosoom.nix
   ];
 
   # ===========================================================================
@@ -189,6 +190,10 @@ in
   hardware.amdgpu.opencl.enable = true; # GPU compute (OpenCL)
   hardware.graphics.enable32Bit = true; # 32-bit OpenGL/Vulkan for Steam
 
+  # Radeon 680M (Ryzen 7 6800H) is gfx1035 (RDNA 2); override to supported gfx1030
+  # target so ROCm / MIGraphX / HIP workloads use prebuilt gfx1030 kernels.
+  environment.variables.HSA_OVERRIDE_GFX_VERSION = "10.3.0";
+
   # ===========================================================================
   # Power management
   # ===========================================================================
@@ -240,8 +245,12 @@ in
     tunMode = true;
   };
 
-  # Offline GeoIP / GeoSite data symlinked into Mihomo's state directory.
-  systemd.tmpfiles.rules = lib.optionals inChina [
+  # Offline GeoIP / GeoSite data symlinked into Mihomo's state directory,
+  # plus ROCm HIP symlink for tools expecting /opt/rocm/hip.
+  systemd.tmpfiles.rules = [
+    "L+ /opt/rocm/hip - - - - ${pkgs.rocmPackages.clr}"
+  ]
+  ++ lib.optionals inChina [
     "z /var/lib/private           0755 root root -"
     "d /var/lib/private/mihomo    0755 998  998  -"
     "L+ /var/lib/private/mihomo/GeoIP.dat   - 998 998 - ${pkgs.v2ray-geoip}/share/v2ray/geoip.dat"
@@ -378,6 +387,8 @@ in
       "wheel"
       "libvirtd"
       "docker"
+      "video"
+      "render"
     ];
     packages = with pkgs; [
       # Communication
@@ -479,21 +490,22 @@ in
     # Commented out: PyTorch with Vulkan backend
     #(python313.withPackages (ps: [ ps.torchWithVulkan ]))
 
-    # Commented out: ROCm userland (pin here to prevent nix.gc collection)
-    #rocmPackages.clr
-    #rocmPackages.roctracer
-    #rocmPackages.miopen
-    #rocmPackages.rocblas
-    #rocmPackages.hipblas
-    #rocmPackages.hipblaslt
-    #rocmPackages.hipfft
-    #rocmPackages.hiprand
-    #rocmPackages.hipsparse
-    #rocmPackages.hipsparselt
-    #rocmPackages.hipsolver
-    #rocmPackages.rocsolver
-    #rocmPackages.rccl
-    #rocmPackages.rocm-smi
+    # ROCm userland (pinned here to prevent nix.gc collection)
+    rocmPackages.clr
+    rocmPackages.roctracer
+    rocmPackages.miopen
+    rocmPackages.migraphx
+    rocmPackages.rocblas
+    rocmPackages.hipblas
+    rocmPackages.hipblaslt
+    rocmPackages.hipfft
+    rocmPackages.hiprand
+    rocmPackages.hipsparse
+    rocmPackages.hipsparselt
+    rocmPackages.hipsolver
+    rocmPackages.rocsolver
+    rocmPackages.rccl
+    rocmPackages.rocm-smi
   ];
 
   # ===========================================================================
@@ -527,6 +539,10 @@ in
 
   services.printing.enable = true; # CUPS
   services.usbmuxd.enable = true; # iOS USB pairing
+
+  # oos-oom (YouTube AI slop thumbnail detector microservice + userscript)
+  # Userscript installed at /etc/oosoom/oosoom.user.js for Tampermonkey.
+  services.oosoom.enable = true;
 
   # Ollama (local LLM inference) — disabled by default; switch to ollama-cuda
   # or ollama-rocm if your GPU needs a different backend.

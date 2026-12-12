@@ -41,6 +41,12 @@
       url = "github:freegoxing/nur-packages";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # oos-oom: local YouTube AI slop thumbnail detector microservice + userscript.
+    oos-oom = {
+      url = "git+https://tangled.org/pluie.me/oos-oom";
+      flake = false;
+    };
   };
 
   # ---------------------------------------------------------------------------

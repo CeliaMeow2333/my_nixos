@@ -142,11 +142,28 @@
         "type": "github"
       }
     },
+    "oos-oom": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796955950,
+        "narHash": "sha256-znTzzUroQVhzwiP4BFFYhdgcCCBHXj3dsSKoyKsjrYc=",
+        "ref": "refs/heads/main",
+        "rev": "dcbeda6dd132682227c6ff69d8cade7560aef5ba",
+        "revCount": 1,
+        "type": "git",
+        "url": "https://tangled.org/pluie.me/oos-oom"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://tangled.org/pluie.me/oos-oom"
+      }
+    },
     "root": {
       "inputs": {
         "freegoxing-nur": "freegoxing-nur",
         "nixflake-checker": "nixflake-checker",
         "nixpkgs": "nixpkgs_2",
+        "oos-oom": "oos-oom",
         "sfd-nix": "sfd-nix"
       }
     },

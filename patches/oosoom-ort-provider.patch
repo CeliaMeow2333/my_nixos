@@ -1,0 +1,31 @@
+--- a/src/oosoom/models.py
++++ b/src/oosoom/models.py
+@@ -179,11 +179,13 @@ def create_detectra_session(
+ 
+     available = ort.get_available_providers()
+     if settings.ort_device != "cpu" and "OpenVINOExecutionProvider" in available:
+-        ov_devices = (
+-            [settings.ort_device.upper()]
+-            if settings.ort_device in ("gpu", "cpu", "npu")
+-            else ["GPU", "CPU"]
+-        )
++        if settings.ort_device == "openvino-cpu":
++            ov_devices = ["CPU"]
++        elif settings.ort_device in ("gpu", "cpu", "npu"):
++            ov_devices = [settings.ort_device.upper()]
++        else:
++            ov_devices = ["GPU", "CPU"]
++        settings.openvino_cache_dir.mkdir(parents=True, exist_ok=True)
+         ov_cache = str(settings.openvino_cache_dir)
+         for dev in ov_devices:
+             try:
+@@ -202,6 +204,9 @@ def create_detectra_session(
+                         "CPUExecutionProvider",
+                     ],
+                 )
++                if "OpenVINOExecutionProvider" not in sess.get_providers():
++                    print(f"OpenVINO({dev}) did not activate, falling back...")
++                    continue
+                 if not _verify_detectra_session(sess):
+                     print(f"OpenVINO({dev}) failed numerical sanity check, falling back...")
+                     continue
