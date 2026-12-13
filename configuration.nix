@@ -120,15 +120,47 @@ in
 
   networking.hostName = "nixos";
   networking.networkmanager.enable = true;
-  services.tailscale.enable = true;
+
+  # Tailscale VPN
+  # Runs with fixed GID 997 so Mihomo's nftables rules can bypass TProxy and DNS
+  # hijack by `meta skgid 997`, keeping direct P2P / STUN / DERP connections in China.
+  users.groups.tailscale.gid = 997;
+  services.tailscale = {
+    enable = true;
+    openFirewall = true; # open UDP 41641 for direct WireGuard P2P connections
+  };
+  systemd.services.tailscaled.serviceConfig.Group = "tailscale";
+
+  # Although the lid being closed, it could still be accessed by others.
+  services.logind.settings.Login = {
+    HandleLidSwitch = "suspend"; # When using battery, suspend
+    HandleLidSwitchExternalPower = "lock"; # When using external power, lock
+    HandleLidSwitchDocked = "lock"; # When using docked, lock
+  };
+
+  # 3. to listen if the lid is open or closed, and change power daemon and bluetooth
+  services.acpid = {
+    enable = true;
+    lidEventCommands = ''
+      if grep -q "closed" /proc/acpi/button/lid/*/state 2>/dev/null; then
+        ${pkgs.power-profiles-daemon}/bin/powerprofilesctl set power-saver
+        ${pkgs.util-linux}/bin/rfkill block bluetooth
+      else
+        ${pkgs.power-profiles-daemon}/bin/powerprofilesctl set balanced
+        ${pkgs.util-linux}/bin/rfkill unblock bluetooth
+      fi
+    '';
+  };
+
   # Firewall — base rules apply everywhere; TProxy port opened only in China.
   networking.firewall = {
     enable = true;
-    checkReversePath = !inChina; # must be false for TProxy; safe elsewhere
+    checkReversePath = if inChina then false else "loose"; # false for TProxy; loose for Tailscale
     trustedInterfaces = [
       "lo"
       "docker0"
       "waydroid0"
+      "tailscale0"
     ];
     allowedTCPPorts = lib.optionals inChina [ 7893 ];
     allowedUDPPorts = lib.optionals inChina [ 7893 ];
@@ -263,11 +295,11 @@ in
   networking.nftables.ruleset = lib.mkIf inChina ''
     table inet mihomo_tproxy {
 
-      # RFC-defined non-routable IPv4 ranges — bypass proxy for these.
+      # RFC-defined non-routable IPv4 ranges + Tailscale CGNAT (100.64.0.0/10) — bypass proxy.
       set local_ipv4 {
         type ipv4_addr; flags interval
         elements = {
-          0.0.0.0/8, 10.0.0.0/8, 127.0.0.0/8, 169.254.0.0/16,
+          0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16,
           172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 240.0.0.0/4
         }
       }
@@ -286,14 +318,17 @@ in
       # Priority -150 beats Docker's iptables nat chain.
       chain dns_hijack {
         type nat hook output priority -150; policy accept;
-        meta skuid 998 return   # don't redirect Mihomo's own DNS
-        meta mark 666 return    # don't redirect already-marked traffic
+        meta skuid 998 return                   # don't redirect Mihomo's own DNS
+        meta skgid 997 return                   # don't redirect Tailscale's own DNS (avoid Fake-IP)
+        meta mark & 0x80000 == 0x80000 return   # Tailscale bypass-marked sockets
+        meta mark 666 return                    # don't redirect already-marked traffic
         meta l4proto { tcp, udp } th dport 53 counter redirect to :1053
       }
 
       # TProxy: catch local traffic sent back via lo by the policy route.
       chain prerouting {
         type filter hook prerouting priority mangle; policy accept;
+        iifname "tailscale0" return             # never TProxy inbound Tailscale tunnel traffic
         ip  daddr @local_ipv4 return
         ip6 daddr @local_ipv6 return
         iifname "lo" meta nfproto ipv4 meta l4proto { tcp, udp } meta mark 1 counter tproxy ip  to 127.0.0.1:7893 accept
@@ -303,7 +338,11 @@ in
       # Mark outbound packets so the policy route sends them through lo.
       chain output {
         type route hook output priority mangle; policy accept;
-        meta skuid 998 return   # Mihomo's own traffic — no loop
+        meta skuid 998 return                   # Mihomo's own traffic — no loop
+        meta skgid 997 return                   # Tailscale daemon (WireGuard / STUN / DERP / control) — direct
+        meta mark & 0x80000 == 0x80000 return   # Tailscale bypass-marked sockets — direct
+        udp sport 41641 return                  # Tailscale WireGuard UDP port — direct
+        oifname "tailscale0" return             # Traffic routed over Tailscale tunnel
         meta mark 666 return
         meta l4proto { tcp, udp } th dport 53 return  # DNS handled above
         ip  daddr @local_ipv4 return
@@ -388,12 +427,12 @@ in
   };
 
   security.pam.services = {
-    sudo.u2fAuth = true;         # sudo 提权
+    sudo.u2fAuth = true; # sudo 提权
     gdm-password.u2fAuth = true; # GNOME 登录与锁屏
-    login.u2fAuth = true;        # 可选：TTY 终端登录
-    polkit-1.u2fAuth = true;     # 可选：GNOME 图形界面弹窗提权（如修改系统设置）
+    login.u2fAuth = true; # 可选：TTY 终端登录
+    polkit-1.u2fAuth = true; # 可选：GNOME 图形界面弹窗提权（如修改系统设置）
   };
-  
+
   users.defaultUserShell = pkgs.zsh;
   programs.zsh.enable = true;
 
