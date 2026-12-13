@@ -376,6 +376,23 @@ in
   # Users
   # ===========================================================================
 
+  # YubiKey
+  security.pam.u2f = {
+    enable = true;
+    # "sufficient" 表示触摸 YubiKey 成功即直接放行，无需再输密码；未插 Key 时自动回退到密码输入
+    control = "sufficient";
+    settings = {
+      cue = true; # 提示 "Please touch the device."
+    };
+  };
+
+  security.pam.services = {
+    sudo.u2fAuth = true;         # sudo 提权
+    gdm-password.u2fAuth = true; # GNOME 登录与锁屏
+    login.u2fAuth = true;        # 可选：TTY 终端登录
+    polkit-1.u2fAuth = true;     # 可选：GNOME 图形界面弹窗提权（如修改系统设置）
+  };
+  
   users.defaultUserShell = pkgs.zsh;
   programs.zsh.enable = true;
 
@@ -425,6 +442,7 @@ in
       electrum
       pandoc
       libreoffice
+      htop
 
       # Gaming
       steam
@@ -486,6 +504,7 @@ in
 
     # Security
     gpg-tui
+    yubikey-manager
 
     # Commented out: PyTorch with Vulkan backend
     #(python313.withPackages (ps: [ ps.torchWithVulkan ]))
