@@ -96,6 +96,7 @@ in
   # ESP is at /efi, not the default /boot.
   boot.loader.efi.efiSysMountPoint = "/efi";
 
+  boot.blacklistedKernelModules = [ "bitland_mifs_wmi" ];
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
   # Kernel tunables required for Docker forwarding and (when inChina) TProxy.
@@ -119,7 +120,7 @@ in
 
   networking.hostName = "nixos";
   networking.networkmanager.enable = true;
-
+  services.tailscale.enable = true;
   # Firewall — base rules apply everywhere; TProxy port opened only in China.
   networking.firewall = {
     enable = true;

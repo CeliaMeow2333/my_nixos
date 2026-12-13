@@ -25,11 +25,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1796978375,
-        "narHash": "sha256-tuqbmoSOHyCJsDAuZXRdpMHja+UnpNCF1ZxRhm4MGhM=",
+        "lastModified": 1797149247,
+        "narHash": "sha256-Jmbyu8laQ8/Sq+YJwQ/EFtTLH5Fo54eZCe5zhtYPgdA=",
         "owner": "freegoxing",
         "repo": "nur-packages",
-        "rev": "5e3df6eec8e8ee2d82353aac348d435bc36024ae",
+        "rev": "c3f572445599cbfa36fcb9bc32012ed253a38be7",
         "type": "github"
       },
       "original": {
