@@ -40,6 +40,7 @@ in
   imports = [
     ./hardware-configuration.nix
     ./oosoom.nix
+    ./aria2.nix
   ];
 
   # ===========================================================================
@@ -130,27 +131,6 @@ in
     openFirewall = true; # open UDP 41641 for direct WireGuard P2P connections
   };
   systemd.services.tailscaled.serviceConfig.Group = "tailscale";
-
-  # Although the lid being closed, it could still be accessed by others.
-  services.logind.settings.Login = {
-    HandleLidSwitch = "suspend"; # When using battery, suspend
-    HandleLidSwitchExternalPower = "lock"; # When using external power, lock
-    HandleLidSwitchDocked = "lock"; # When using docked, lock
-  };
-
-  # 3. to listen if the lid is open or closed, and change power daemon and bluetooth
-  services.acpid = {
-    enable = true;
-    lidEventCommands = ''
-      if grep -q "closed" /proc/acpi/button/lid/*/state 2>/dev/null; then
-        ${pkgs.power-profiles-daemon}/bin/powerprofilesctl set power-saver
-        ${pkgs.util-linux}/bin/rfkill block bluetooth
-      else
-        ${pkgs.power-profiles-daemon}/bin/powerprofilesctl set balanced
-        ${pkgs.util-linux}/bin/rfkill unblock bluetooth
-      fi
-    '';
-  };
 
   # Firewall — base rules apply everywhere; TProxy port opened only in China.
   networking.firewall = {
@@ -463,12 +443,15 @@ in
       nexttrace
       cloudflared
       mosh
+      z-library-desktop
 
       # Development
       bun
       codex
       ghostty
       typora
+      antigravity-cli
+      web-ext
 
       # Media & files
       foliate
@@ -505,6 +488,7 @@ in
     lsof
     psmisc
     gnumake
+    usbutils # provides lsusb
 
     # Nix tooling
     nil # Nix LSP
@@ -516,6 +500,7 @@ in
     nodejs
     uv # Python package manager
     python3
+    fuse
 
     # Network / proxy tools
     dig
