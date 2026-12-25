@@ -25,11 +25,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1797491875,
-        "narHash": "sha256-7xgTElqTqrWJJx9dVmAFQ1INlxauLxYwzrln7zq4ErE=",
+        "lastModified": 1798181891,
+        "narHash": "sha256-hyzbzFHJLSQGFGpe2g5ozX/yt/uepZfA+k8Qdf1Q6NY=",
         "owner": "freegoxing",
         "repo": "nur-packages",
-        "rev": "561877ae5a680fb8c89517b89833743cb6e7085e",
+        "rev": "9905994bcf8b257db5b7783a0126cdb67ca211f0",
         "type": "github"
       },
       "original": {
@@ -112,11 +112,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1797460341,
-        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
+        "lastModified": 1798133650,
+        "narHash": "sha256-2rvXFYkA23euPm2t5DRYd3QPDFRqZ29gRciOCJCUpuU=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "rev": "cdaea047fcab9e534ffff5011e32872ec500665d",
         "type": "github"
       },
       "original": {

@@ -189,13 +189,19 @@ let
 
     src_fps = float(container_fps) if ("container_fps" in globals() and container_fps) else 0.0
 
-    # Only run MVTools up to mvtoolsMaxHeight (default 1440p) and when source FPS < target FPS.
-    # Native 4K stays on zero-copy VA-API + mpv's built-in tscale=oversample.
+    # Only run MVTools for <= 1080p (any fps) or <= 1440p @ <= 35fps (safe pixel-rate budget).
+    # 1440p60 and 4K stay on zero-copy VA-API + mpv's built-in tscale=oversample (0 drops).
     should_interpolate = (
         src_fps > 1.0
         and src_fps < (dst_fps - 2.0)
-        and clip.width <= ${toString cfg.mvtoolsMaxWidth}
-        and clip.height <= ${toString cfg.mvtoolsMaxHeight}
+        and (
+            (clip.width <= 1920 and clip.height <= 1080)
+            or (
+                clip.width <= ${toString cfg.mvtoolsMaxWidth}
+                and clip.height <= ${toString cfg.mvtoolsMaxHeight}
+                and src_fps <= 35.0
+            )
+        )
     )
 
     if should_interpolate:
@@ -403,20 +409,22 @@ in
       keep-open=yes
       save-position-on-quit=no
 
-      # ── Auto MVTools 90Hz for <= 1440p (4K stays on zero-copy VA-API) ──────
+      # ── Auto MVTools 90Hz for <= 1080p (any fps) or <= 1440p @ <= 35fps ────
+      # 1440p60 and 4K stay on zero-copy VA-API + tscale=oversample (0 dropped frames).
       [mvtools-90hz]
-      profile-desc="Auto MVTools 90Hz optical-flow interpolation (<= ${toString cfg.mvtoolsMaxHeight}p)"
-      profile-cond=height > 0 and height <= ${toString cfg.mvtoolsMaxHeight}
+      profile-desc="Auto MVTools 90Hz (<= 1080p, or <= ${toString cfg.mvtoolsMaxHeight}p @ <= 35fps)"
+      profile-cond=height > 0 and ((height <= 1080) or (height <= ${toString cfg.mvtoolsMaxHeight} and container_fps > 0 and container_fps <= 35))
       profile-restore=copy
       hwdec=auto-copy
+      interpolation=no
       vf=${mvtoolsFilter}
 
       ${lib.optionalString cfg.gpuUpscale ''
-        # ── Auto GPU Super-Resolution (AMD FSR) when source < 4K ──────────────
-        # Native 4K (height >= 2160) runs with no upscaling shaders.
+        # ── Auto GPU Super-Resolution (AMD FSR) when source < 3200x1800 ───────
+        # Videos >= 3200x1800 (e.g. 3200x1800, 3840x2160 4K, 3840x1600 4K 21:9) skip upscaling.
         [gpu-upscale-to-4k]
-        profile-desc="Auto GPU AMD FSR super-resolution to 4K (source < 2160p)"
-        profile-cond=height > 0 and height < 2160
+        profile-desc="Auto GPU AMD FSR super-resolution (source < 3200x1800)"
+        profile-cond=width > 0 and height > 0 and width < 3200 and height < 1800
         profile-restore=copy
         glsl-shaders="${fsrShaders}"
       ''}

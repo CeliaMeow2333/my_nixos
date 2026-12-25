@@ -35,6 +35,21 @@ let
       ln -s "${pkgs.wemeet}/bin/wemeet-xwayland" "$out/bin/wemeet"
     '';
   };
+
+  # Bump idevicerestore past 2026-09-07 to pick up commit 8f209f9 ("Only add
+  # vinyl TSS tags if device reports EUICCChipID"), which fixes TSS STATUS=168
+  # when restoring/updating devices from Normal mode.
+  idevicerestoreLatest = pkgs.idevicerestore.overrideAttrs (
+    finalAttrs: prevAttrs: {
+      version = "1.0.0-unstable-2026-12-03";
+      src = pkgs.fetchFromGitHub {
+        owner = "libimobiledevice";
+        repo = "idevicerestore";
+        rev = "1e04e19a4d3832cfadd3aaaefdba1531fa212b27";
+        hash = "sha256-fr2wfjILICcXGp6cWgCcl03AIM9CH+TMQsNICFX1efs=";
+      };
+    }
+  );
 in
 {
   imports = [
@@ -428,6 +443,7 @@ in
       "docker"
       "video"
       "render"
+      "usbmux"
     ];
     packages = with pkgs; [
       # Communication
@@ -440,6 +456,7 @@ in
 
       # Web & networking
       chromium
+      iperf3
       tor-browser
       aria2
       nexttrace
@@ -510,7 +527,7 @@ in
 
     # Android / iOS tools
     android-tools
-    idevicerestore
+    idevicerestoreLatest
 
     # AI assistants
     goose
