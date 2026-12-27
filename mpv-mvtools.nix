@@ -27,110 +27,6 @@ let
     vapoursynth = vapoursynthWithMvtools;
   };
 
-  lavasrAutoScript = pkgs.writeTextDir "share/mpv/scripts/lavasr-auto.lua" ''
-    -- Automatically routes low-sample-rate audio (<= autoThresholdHz) through PipeWire's
-    -- LavaSR 48 kHz AI audio enhancer sink, and allows manual toggling for any video via F7.
-    local mp = require 'mp'
-
-    local SINK = "pipewire/lavasr-input"
-    local AUTO_THRESHOLD = ${toString config.services.lavasr.autoThresholdHz}
-    local LATENCY_COMP = -0.125 -- compensates 85.3ms OLA hop + ~40ms PipeWire I/O latency
-
-    local runtime_dir = os.getenv("XDG_RUNTIME_DIR") or "/tmp"
-    local cutoff_file = runtime_dir .. "/lavasr-cutoff"
-
-    local manual_override = nil -- nil = auto, true = forced on, false = forced off
-    local active = false
-
-    local function sink_exists()
-        local devs = mp.get_property_native("audio-device-list") or {}
-        for _, d in ipairs(devs) do
-            if d.name == SINK then
-                return true
-            end
-        end
-        return false
-    end
-
-    local function write_cutoff(hz)
-        local f = io.open(cutoff_file, "w")
-        if f then
-            f:write(tostring(math.floor(hz)))
-            f:close()
-        end
-    end
-
-    local function pick_cutoff(sr)
-        if sr and sr > 0 and sr <= 24000 then
-            return math.max(3500, math.min(12000, math.floor(sr / 2)))
-        end
-        -- For 32kHz / 44.1kHz when manually toggled on, preserve original audio up to 14 kHz
-        return 14000
-    end
-
-    local function apply_state(show_osd)
-        local sr = mp.get_property_number("audio-params/samplerate")
-        if not sr or sr <= 0 then
-            return
-        end
-
-        local want_on
-        if manual_override ~= nil then
-            want_on = manual_override
-        else
-            want_on = (sr <= AUTO_THRESHOLD)
-        end
-
-        if want_on then
-            if not sink_exists() then
-                if show_osd then
-                    mp.osd_message("LavaSR: 未检测到 PipeWire 虚拟节点 lavasr-input")
-                end
-                return
-            end
-            local cutoff = pick_cutoff(sr)
-            write_cutoff(cutoff)
-            mp.set_property("audio-device", SINK)
-            mp.set_property_number("audio-delay", LATENCY_COMP)
-            active = true
-            if show_osd then
-                mp.osd_message(string.format("LavaSR 48kHz: 开启 (源 %dHz -> 48kHz, cutoff %dHz)", sr, cutoff))
-            end
-        else
-            if active or mp.get_property("audio-device") == SINK then
-                mp.set_property("audio-device", "auto")
-                mp.set_property_number("audio-delay", 0)
-            end
-            active = false
-            if show_osd then
-                mp.osd_message(string.format("LavaSR 48kHz: 关闭 (SoXR 直通, 源 %dHz)", sr))
-            end
-        end
-    end
-
-    mp.register_event("file-loaded", function()
-        manual_override = nil
-        mp.add_timeout(0.3, function()
-            apply_state(false)
-            if active then
-                local sr = mp.get_property_number("audio-params/samplerate") or 0
-                mp.osd_message(string.format("LavaSR 48kHz: 自动开启 (源 %dHz -> 48kHz)", sr))
-            end
-        end)
-    end)
-
-    mp.add_key_binding("F7", "lavasr-toggle", function()
-        if active then
-            manual_override = false
-        else
-            manual_override = true
-        end
-        apply_state(true)
-    end)
-  ''
-  // {
-    scriptName = "lavasr-auto.lua";
-  };
 
   mpvPkg = pkgs.mpv.override {
     mpv-unwrapped = mpvUnwrapped;
@@ -141,9 +37,6 @@ let
       ++ lib.optionals cfg.sponsorblock.enable [
         pkgs.mpvScripts.sponsorblock-minimal
       ]
-      ++ lib.optionals config.services.lavasr.enable [
-        lavasrAutoScript
-      ];
     extraMakeWrapperArgs = [
       # mpv 0.42+ loads libvapoursynth-script.so via dlopen() at runtime
       "--prefix"
