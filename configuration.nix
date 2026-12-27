@@ -449,7 +449,6 @@ in
       telegram-desktop
       discord
       qq
-      wechat
       thunderbird
       wemeetXwayland
 
