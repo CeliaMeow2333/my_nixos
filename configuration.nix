@@ -544,6 +544,8 @@ in
     # Security
     gpg-tui
     yubikey-manager
+    yubikey-agent
+    pinentry-curses
 
     # Commented out: PyTorch with Vulkan backend
     #(python313.withPackages (ps: [ ps.torchWithVulkan ]))
