@@ -460,7 +460,6 @@ in
       nexttrace
       cloudflared
       mosh
-      z-library-desktop
 
       # Development
       bun
