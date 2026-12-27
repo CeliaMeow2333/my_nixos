@@ -38,6 +38,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # lanzaboote: Secure Boot (signed Unified Kernel Images) for NixOS.
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote/v1.2.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # oos-oom: local YouTube AI slop thumbnail detector microservice + userscript.
     oos-oom = {
       url = "git+https://tangled.org/pluie.me/oos-oom";
@@ -53,6 +59,7 @@
       self,
       nixpkgs,
       nixflake-checker,
+      lanzaboote,
       ...
     }@inputs:
     {
@@ -69,6 +76,9 @@
           modules = [
             # Core system configuration (hardware + software).
             ./configuration.nix
+
+            # Secure Boot (Lanzaboote).
+            lanzaboote.nixosModules.lanzaboote
 
             # Flake update-checker module + enable the check service.
             nixflake-checker.nixosModules.default

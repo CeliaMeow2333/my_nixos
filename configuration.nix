@@ -54,6 +54,7 @@ in
 {
   imports = [
     ./hardware-configuration.nix
+    ./luks.nix
     ./aria2.nix
     ./mpv-mvtools.nix
   ];
@@ -107,7 +108,12 @@ in
   # Boot
   # ===========================================================================
 
-  boot.loader.systemd-boot.enable = true;
+  # Lanzaboote replaces the systemd-boot module for Secure Boot (signed UKIs).
+  boot.loader.systemd-boot.enable = lib.mkForce false;
+  boot.lanzaboote = {
+    enable = true;
+    pkiBundle = "/var/lib/sbctl";
+  };
   boot.loader.efi.canTouchEfiVariables = true;
   # ESP is at /efi, not the default /boot.
   boot.loader.efi.efiSysMountPoint = "/efi";
@@ -542,6 +548,7 @@ in
     gnome-software
 
     # Security
+    sbctl
     gpg-tui
     yubikey-manager
     yubikey-agent
@@ -606,6 +613,7 @@ in
 
   services.printing.enable = true; # CUPS
   services.usbmuxd.enable = true; # iOS USB pairing
+  services.fwupd.enable = true; # Firmware updates & GNOME Settings Device Security (HSI)
 
 
   # Ollama (local LLM inference) — disabled by default; switch to ollama-cuda
