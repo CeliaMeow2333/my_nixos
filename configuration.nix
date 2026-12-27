@@ -56,7 +56,6 @@ in
     ./hardware-configuration.nix
     ./aria2.nix
     ./mpv-mvtools.nix
-    ./lavasr.nix
   ];
 
   # ===========================================================================
@@ -588,10 +587,6 @@ in
     targetFps = 90;
     ytdlCookiesFromBrowser = "firefox:~/.config/mozilla/firefox";
   };
-
-  # LavaSR v2 real-time 48 kHz AI audio super-resolution PipeWire filter
-  # (auto-activates in mpv for <= 24 kHz audio; press F7 in mpv to toggle manually for any video)
-  services.lavasr.enable = true;
 
   programs.vscode = {
     enable = true;
