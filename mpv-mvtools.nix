@@ -36,7 +36,7 @@ let
       ]
       ++ lib.optionals cfg.sponsorblock.enable [
         pkgs.mpvScripts.sponsorblock-minimal
-      ]
+      ];
     extraMakeWrapperArgs = [
       # mpv 0.42+ loads libvapoursynth-script.so via dlopen() at runtime
       "--prefix"
