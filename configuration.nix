@@ -121,12 +121,18 @@ in
   boot.blacklistedKernelModules = [ "bitland_mifs_wmi" ];
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
-  # Kernel tunables required for Docker forwarding and (when inChina) TProxy.
+  # Kernel tunables required for Docker forwarding, QUIC/UDP throughput, and (when inChina) TProxy.
   # NOTE: system.nssModules = [] is intentionally NOT set — it breaks glibc DNS.
   boot.kernel.sysctl = {
     # Needed by Docker networking.
     "net.ipv4.ip_forward" = 1;
     "net.ipv6.conf.all.forwarding" = 1;
+
+    # Larger UDP socket buffers for QUIC / Hysteria2 / WireGuard (quic-go requests >= 7.5 MB).
+    "net.core.rmem_max" = 16777216;
+    "net.core.wmem_max" = 16777216;
+    "net.core.rmem_default" = 1048576;
+    "net.core.wmem_default" = 1048576;
   }
   // lib.optionalAttrs inChina {
     # Required only by Mihomo TProxy.
